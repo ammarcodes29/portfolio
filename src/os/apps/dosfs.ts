@@ -109,7 +109,7 @@ const myDocs = dir('My Documents', [
   projectsDir,
   file('README.txt', wrap(README), undefined, { app: 'about' }),
   file('Experience.doc', undefined, 24_576, { app: 'experience' }),
-  file('Resume.pdf', undefined, 119_680, { app: 'resume' }),
+  file('Resume.pdf', undefined, 119_982, { app: 'resume' }),
   file('Skills.txt', SKILLS_TEXT),
   file('Contact.txt', CONTACT_TEXT, undefined, { app: 'contact' }),
   file('links.htm', LINKS_HTML, undefined, { app: 'internet' }),

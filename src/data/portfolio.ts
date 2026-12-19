@@ -24,7 +24,7 @@ Hi, I'm Ammar. I finished my B.S. in Computer Science at San Jose State Universi
 
 This past summer I interned at Axon in Seattle, where I owned a network segmentation feature end to end: six services, four languages, and a feature-flagged production rollout. Before that I spent two and a half years at Apple as a Product Specialist, helping business and education customers figure out the right technology for how they work.
 
-On the side I co-founded elafate.com, an agentic AI job-search platform, and built SignConnect, a real-time ASL tutor that recognizes hand signs in the browser.
+On the side I co-founded elafate.com, an agentic AI job-search platform, and built SignConnect, a real-time ASL tutor that recognizes hand signs in the browser. For my machine learning class I worked on BiteSense, which detects eating and drinking from smartwatch motion.
 
 What's on this computer
 -----------------------
@@ -54,6 +54,20 @@ export interface Project {
 }
 
 export const PROJECTS: Project[] = [
+  {
+    slug: 'bitesense',
+    name: 'BiteSense',
+    kind: 'repo',
+    year: '2026',
+    blurb: 'Detects eating and drinking from the motion of a smartwatch, so an app could remind you to log a meal.',
+    details: [
+      'A two-person machine learning class project, trained on the WISDM dataset: 16,543 ten-second windows of accelerometer and gyroscope data from 51 people.',
+      'I cleaned the data, synced the two sensors within 40 ms, extracted 28 features per window, and trained a class-weighted Random Forest. It reached 90.4% accuracy and 0.801 macro F1 on 11 people it had never seen.',
+      'Next to our PyTorch GRU, the Random Forest raised a third fewer false alarms (4.59% vs. 6.88%), while the GRU was better at recognizing drinking.',
+    ],
+    stack: ['Python', 'scikit-learn', 'PyTorch', 'pandas', 'NumPy'],
+    repo: 'https://github.com/ammarcodes29/BiteSense',
+  },
   {
     slug: 'elafate',
     name: 'elafate.com',
@@ -190,11 +204,11 @@ export const EXPERIENCE: Experience[] = [
     location: 'Seattle, WA',
     period: 'May 2026 – Aug 2026',
     bullets: [
-      'Owned end-to-end delivery of a network segmentation feature for an enterprise healthcare customer, spanning 6 services and 4 languages (Scala, TypeScript/React, Thrift, SQL) with a feature-flagged production rollout.',
-      'Built the Scala backend: database schema, transactional persistence layer, and a backward-compatible Thrift API enabling devices to be assigned network settings by group.',
-      'Fixed a caching bug leaking network settings between devices, restructuring the encrypted cache so each device received only its intended configuration, with zero downtime on deploy.',
-      'Traced intermittent production failures to a stale pod the load balancer kept routing to after deploys, then partnered with the platform team to correct the Kubernetes and ArgoCD configuration.',
-      'Instrumented production monitoring with logging, metrics, and dashboards in Splunk, OpenTelemetry, and Grafana, giving the team real-time visibility post-launch.',
+      'Owned end-to-end delivery of a network segmentation feature for an enterprise healthcare customer across 6 services (Scala, TypeScript/React, Thrift, SQL), including a feature-flagged production rollout.',
+      'Designed and built the Scala backend, including database schema, transactional persistence, and a backward-compatible Thrift API for configuring network settings by device group.',
+      'Fixed a cross-device network configuration leak by restructuring the encrypted cache to isolate settings per device, deploying the fix with zero downtime.',
+      'Traced intermittent production failures to a stale pod receiving traffic from the load balancer after deploys; partnered with the platform team to correct Kubernetes and ArgoCD configuration.',
+      'Instrumented production logging, metrics, and dashboards with Splunk, OpenTelemetry, and Grafana.',
     ],
   },
   {
@@ -203,9 +217,7 @@ export const EXPERIENCE: Experience[] = [
     location: 'San Jose, CA',
     period: 'Oct 2023 – May 2026',
     bullets: [
-      'Drove $1M+ in sales by combining technical product knowledge, customer discovery, and solution-based recommendations across Apple hardware, software, and services.',
-      'Delivered tailored technology solutions for 150+ business and education customers, supporting Apple’s Business Team through device recommendations, workflow guidance, and customer success.',
-      'Reduced issue resolution time by 20% by streamlining troubleshooting workflows for software setup, device configuration, account issues, and product adoption.',
+      'Drove $1M+ in sales and delivered tailored technology solutions to 150+ business and education customers through technical consultation, device recommendations, and workflow guidance.',
     ],
   },
 ];
@@ -216,17 +228,16 @@ export const EDUCATION = {
   period: 'Dec 2026',
   location: 'San Jose, CA',
   coursework: [
-    'Data Structures & Algorithms', 'Operating Systems', 'Computer Architecture',
-    'Artificial Intelligence', 'Information Security', 'Databases',
-    'Web Programming', 'Machine Learning', 'Advanced Python Programming',
+    'Machine Learning', 'Artificial Intelligence', 'Data Structures & Algorithms',
+    'Operating Systems', 'Computer Architecture', 'Databases',
   ],
 };
 
 export const SKILLS: Record<string, string[]> = {
   Languages: ['Python', 'Java', 'Scala', 'TypeScript', 'JavaScript', 'Swift', 'C/C++', 'SQL'],
-  'Frameworks/Libraries': ['React', 'Node.js', 'Express', 'FastAPI', 'SwiftUI', 'Apache Thrift', 'OpenCV', 'MediaPipe'],
-  'Infrastructure/Observability': ['PostgreSQL', 'Docker', 'Kubernetes', 'AWS EC2', 'ArgoCD', 'Splunk', 'OpenTelemetry', 'Grafana', 'Statsig', 'Prisma'],
-  'AI/ML': ['OpenRouter', 'Agentic AI Workflows', 'LangChain/LangGraph', 'TensorFlow', 'pandas', 'NumPy', 'PyTorch'],
+  'ML/AI': ['scikit-learn', 'PyTorch', 'TensorFlow', 'OpenCV', 'MediaPipe', 'pandas', 'NumPy', 'LangChain/LangGraph', 'OpenRouter'],
+  'Frameworks/Libraries': ['React', 'Node.js', 'NestJS', 'Express', 'FastAPI', 'SwiftUI', 'Apache Thrift'],
+  Infrastructure: ['PostgreSQL', 'Docker', 'Kubernetes', 'AWS EC2', 'ArgoCD', 'Splunk', 'OpenTelemetry', 'Grafana'],
 };
 
 export const LINKS = [
@@ -247,4 +258,4 @@ export const MACHINE = {
 };
 
 /** Date stamped on the files on the computer (the last content update). */
-export const UPDATED = new Date(2026, 11, 18, 10, 42);
+export const UPDATED = new Date(2026, 11, 19, 10, 42);

@@ -61,7 +61,7 @@ describe('DIR', () => {
     expect(out).toContain(' Directory of C:\\My Documents');
     expect(out).toMatch(/^PROJECTS\s+<DIR>.*Projects$/m);
     expect(out).toMatch(/^README\s+TXT\s+[\d,]+ .*README\.txt$/m);
-    expect(out).toMatch(/^RESUME\s+PDF\s+119,680 /m);
+    expect(out).toMatch(/^RESUME\s+PDF\s+119,982 /m);
     expect(out).toMatch(/file\(s\)/);
     expect(out).toMatch(/bytes free$/);
   });

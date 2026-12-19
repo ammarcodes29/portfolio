@@ -122,7 +122,7 @@ localStorage. Reduced-motion users keep sound.
 
 ### Content
 README (Notepad), Experience.doc (WordPad: experience, education, skills),
-Projects folder (elafate.com, SignConnect, VoidRunner, Syllabus Agent, GPU Triage
+Projects folder (BiteSense, elafate.com, SignConnect, VoidRunner, Syllabus Agent, GPU Triage
 Copilot, SalesVision AI, MindSync, CryptoAPI, AI Chatbot; shortcuts open live
 sites, folders open repositories, VoidRunner runs), Resume.pdf (page viewer with
 live header links, Save a Copy, Open PDF), Contact (mail window that hands off
