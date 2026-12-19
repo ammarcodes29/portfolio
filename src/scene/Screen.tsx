@@ -1,40 +1,77 @@
+import { useEffect, useState } from 'react';
 import { useStore } from '../state/store';
-import { GLASS, SURFACE } from './sceneConfig';
+import { GLASS, PICTURE, SCENE, SURFACE } from './sceneConfig';
 import Boot from '../boot/Boot';
 import Desktop from '../os/Desktop';
+import CrtCursor from '../os/Cursor';
+import { isCoarsePointer } from '../hooks/useViewport';
 
-interface Props { hideDesktop: boolean }
+interface Props { hideDesktop: boolean; onDarkGlassClick: () => void }
 
 /**
- * The CRT glass. Holds a logical SURFACE (1024×~760) that is scaled down to
- * the glass rectangle in the photo. The stage zoom scales it back up, so the
- * OS is always "really" on the monitor.
+ * The CRT. The glass (from the photo) holds a picture area, inset like a real
+ * tube, that shows a logical 800×573 surface scaled down to fit. The stage
+ * zoom scales it back up, so the OS is always "really" on the monitor:
+ * the bezel, the reflections and the curvature of the glass stay in front of it.
  */
-export default function Screen({ hideDesktop }: Props) {
+export default function Screen({ hideDesktop, onDarkGlassClick }: Props) {
   const phase = useStore((s) => s.phase);
-  const on = phase !== 'off';
-  const k = GLASS.w / SURFACE.w;
+  const warmBoot = useStore((s) => s.warmBoot);
+  const [shutdownText, setShutdownText] = useState(false);
+  const k = PICTURE.w / SURFACE.w;
+  const customCursor = !isCoarsePointer();
+
+  // the OS closes its programs first, then the "please wait" screen comes up
+  if (shutdownText && phase !== 'shutdown' && phase !== 'halt') setShutdownText(false);
+  useEffect(() => {
+    if (phase !== 'shutdown') return;
+    const id = setTimeout(() => setShutdownText(true), 900);
+    return () => clearTimeout(id);
+  }, [phase]);
+
+  const state =
+    phase === 'off' ? 'is-off'
+    : phase === 'halt' ? 'is-halting'
+    : phase === 'powering' ? (warmBoot ? 'is-on is-resync' : 'is-on is-warming')
+    : phase === 'booting' ? `is-on ${warmBoot ? '' : 'is-warmup'}`
+    : 'is-on';
+
+  const showDesktop = phase === 'desktop' || (phase === 'shutdown' && !shutdownText);
 
   return (
     <div
-      className={`glass ${on ? 'is-on' : 'is-off'} ${phase === 'shutdown' ? 'is-closing' : ''}`}
+      className={`glass ${state} ${customCursor && phase === 'desktop' ? 'has-cursor' : ''}`}
       style={{ left: GLASS.x, top: GLASS.y, width: GLASS.w, height: GLASS.h }}
+      onClick={phase === 'off' ? onDarkGlassClick : undefined}
     >
-      <div className="surface" style={{ width: SURFACE.w, height: SURFACE.h, transform: `scale(${k})` }}>
-        {(phase === 'powering' || phase === 'booting') && <Boot />}
-        {(phase === 'desktop' || phase === 'shutdown') && !hideDesktop && <Desktop mode="framed" />}
-        {(phase === 'desktop' || phase === 'shutdown') && hideDesktop && <div className="wallpaper" />}
-        {phase === 'shutdown' && (
-          <div className="shutdown-screen">
-            <div className="shutdown-text">Shutting down SpartanOS…</div>
-          </div>
-        )}
-        <div className="crt crt-scanlines" />
-        <div className="crt crt-rgb" />
+      <div className="glass-glow" />
+      <div className="glass-degauss" />
+      <div
+        className="picture"
+        style={{ left: PICTURE.x - GLASS.x, top: PICTURE.y - GLASS.y, width: PICTURE.w, height: PICTURE.h }}
+      >
+        <div className="surface" style={{ width: SURFACE.w, height: SURFACE.h, transform: `scale(${k})` }}>
+          {phase === 'booting' && <Boot />}
+          {showDesktop && !hideDesktop && <Desktop mode="framed" />}
+          {showDesktop && hideDesktop && <div className="wallpaper" />}
+          {(shutdownText && (phase === 'shutdown' || phase === 'halt')) && (
+            <div className="shutdown-screen">Please wait while your computer shuts down.</div>
+          )}
+          {customCursor && phase === 'desktop' && !hideDesktop && <CrtCursor />}
+          <div className="crt-lines" />
+        </div>
       </div>
-      <div className="crt crt-vignette" />
-      <div className="crt crt-reflection" />
-      <div className="crt crt-flicker" />
+      <div className="crt-collapse" />
+      <div className="crt-afterglow" />
+      <div
+        className="glass-reflection"
+        style={{
+          backgroundImage: `url(${SCENE.src})`,
+          backgroundSize: `${SCENE.w}px ${SCENE.h}px`,
+          backgroundPosition: `${-GLASS.x}px ${-GLASS.y}px`,
+        }}
+      />
+      <div className="glass-shade" />
     </div>
   );
 }

@@ -1,35 +1,35 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { useStore, type AppId } from '../state/store';
 import { sfx } from '../audio/sfx';
-import DesktopIcon from './DesktopIcon';
+import { isCoarsePointer, prefersReducedMotion } from '../hooks/useViewport';
+import { AppIcon } from './icons';
+import { launch } from './launch';
 import Window from './Window';
 import Taskbar from './Taskbar';
 import StartMenu from './StartMenu';
-import Dialog from './Dialog';
+import DialogHost from './Dialogs';
+import Tooltip from './Tooltip';
 
-export const DESKTOP_ICONS: { id: AppId; label: string }[] = [
+const DESKTOP_ICONS: { id: AppId; label: string }[] = [
   { id: 'about', label: 'README.txt' },
   { id: 'projects', label: 'Projects' },
-  { id: 'experience', label: 'Experience' },
+  { id: 'experience', label: 'Experience.doc' },
   { id: 'resume', label: 'Resume.pdf' },
-  { id: 'terminal', label: 'Terminal' },
-  { id: 'navigator', label: 'Navigator' },
   { id: 'contact', label: 'Contact' },
-  { id: 'voidrunner', label: 'VoidRunner.exe' },
+  { id: 'internet', label: 'Internet' },
+  { id: 'terminal', label: 'Command Prompt' },
+  { id: 'voidrunner', label: 'VoidRunner' },
   { id: 'trash', label: 'Recycle Bin' },
 ];
 
-interface Props { mode: 'framed' | 'full' }
+const CELL_H = 70;
 
-export default function Desktop({ mode }: Props) {
+export default function Desktop({ mode }: { mode: 'framed' | 'full' }) {
   const windows = useStore((s) => s.windows);
-  const startOpen = useStore((s) => s.startOpen);
-  const setStartOpen = useStore((s) => s.setStartOpen);
+  const stage = useStore((s) => s.desktopStage);
   const setSurface = useStore((s) => s.setSurface);
-  const closeWindow = useStore((s) => s.closeWindow);
-  const dialog = useStore((s) => s.dialog);
-  const closeDialog = useStore((s) => s.closeDialog);
   const rootRef = useRef<HTMLDivElement>(null);
+  const iconsRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState<AppId | null>(null);
 
   // report the logical surface size to the store (used for window placement)
@@ -43,48 +43,89 @@ export default function Desktop({ mode }: Props) {
     return () => ro.disconnect();
   }, [setSurface]);
 
-  // first boot: open the README so the visitor is never staring at an empty desk
+  // the desktop loads in pieces: wallpaper, icons, taskbar, the startup sound, then the README
   useEffect(() => {
-    if (useStore.getState().windows.length > 0) return;
-    const id = setTimeout(() => { useStore.getState().openApp('about'); sfx.play('open', { volume: 0.6 }); }, 450);
-    return () => clearTimeout(id);
+    const st = useStore.getState();
+    if (st.desktopStage >= 3) return;
+    const reduced = prefersReducedMotion();
+    const at = reduced ? [60, 120, 160, 220] : [700, 1300, 1500, 2600];
+    st.setWaitCursor(true);
+    sfx.seek(reduced ? 0.2 : 2.3, 0.8);
+    const timers = [
+      window.setTimeout(() => useStore.getState().setDesktopStage(1), at[0]),
+      window.setTimeout(() => useStore.getState().setDesktopStage(2), at[1]),
+      window.setTimeout(() => sfx.play('chimeUp', { volume: 0.6 }), at[2]),
+      window.setTimeout(() => {
+        const s = useStore.getState();
+        s.setDesktopStage(3);
+        s.setWaitCursor(false);
+        if (s.windows.length === 0) launch('about');
+      }, at[3]),
+    ];
+    return () => timers.forEach(clearTimeout);
   }, []);
 
-  // Esc closes the dialog, then the start menu, then the top window
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const st = useStore.getState();
-      if (st.dialog) { st.closeDialog(); return; }
-      if (st.startOpen) { st.setStartOpen(false); return; }
-      const top = st.windows.filter((w) => !w.minimized).sort((a, b) => b.z - a.z)[0];
-      if (top) { closeWindow(top.id); sfx.play('close', { volume: 0.7 }); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [closeWindow]);
+  const open = (id: AppId) => {
+    const img = iconsRef.current?.querySelector(`[data-icon="${id}"] .icon-img`);
+    launch(id, { from: img });
+  };
 
-  const onBackgroundPointerDown = () => {
-    setSelected(null);
-    if (startOpen) setStartOpen(false);
+  const onIconKey = (e: RKeyboardEvent<HTMLDivElement>) => {
+    const i = DESKTOP_ICONS.findIndex((ic) => ic.id === selected);
+    if (e.key === 'Enter' && selected) { e.preventDefault(); open(selected); return; }
+    const perCol = Math.max(1, Math.floor((iconsRef.current?.clientHeight ?? CELL_H) / CELL_H));
+    const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: perCol, ArrowLeft: -perCol }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const next = DESKTOP_ICONS[Math.min(DESKTOP_ICONS.length - 1, Math.max(0, (i < 0 ? 0 : i + step)))];
+    setSelected(next.id);
+    iconsRef.current?.querySelector<HTMLButtonElement>(`[data-icon="${next.id}"]`)?.focus();
   };
 
   return (
-    <div ref={rootRef} className={`desktop mode-${mode}`} data-desktop>
-      <div className="wallpaper" onPointerDown={onBackgroundPointerDown} />
+    <div
+      ref={rootRef}
+      className={`desktop mode-${mode}`}
+      data-desktop
+      onContextMenu={(e) => { if (!(e.target as Element).closest('input, textarea, [contenteditable="true"]')) e.preventDefault(); }}
+    >
+      <div className="wallpaper" onPointerDown={() => setSelected(null)} />
 
-      <div className="icons" onPointerDown={(e) => { if (e.target === e.currentTarget) onBackgroundPointerDown(); }}>
-        {DESKTOP_ICONS.map((ic) => (
-          <DesktopIcon key={ic.id} id={ic.id} label={ic.label} selected={selected === ic.id} onSelect={() => setSelected(ic.id)} />
-        ))}
-      </div>
+      {stage >= 1 && (
+        <div
+          ref={iconsRef}
+          className="icons"
+          onPointerDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}
+          onKeyDown={onIconKey}
+        >
+          {DESKTOP_ICONS.map((ic) => {
+            const sel = selected === ic.id;
+            return (
+              <button
+                key={ic.id}
+                type="button"
+                data-icon={ic.id}
+                className={`icon ${sel ? 'is-selected' : ''}`}
+                onPointerDown={(e) => { if (e.button === 0) setSelected(ic.id); }}
+                onDoubleClick={() => open(ic.id)}
+                onClick={(e) => { if (isCoarsePointer() && e.detail > 0) open(ic.id); }}
+                onFocus={() => setSelected(ic.id)}
+                aria-label={ic.label}
+              >
+                <span className="icon-img"><AppIcon id={ic.id} selected={sel} /></span>
+                <span className="icon-label">{ic.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {windows.map((w) => <Window key={w.id} win={w} />)}
 
-      {startOpen && <StartMenu />}
-      {dialog && <Dialog {...dialog} onClose={closeDialog} />}
-
-      <Taskbar />
+      {stage >= 2 && <Taskbar />}
+      <StartMenu />
+      <DialogHost />
+      <Tooltip />
     </div>
   );
 }

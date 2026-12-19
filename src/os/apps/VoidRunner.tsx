@@ -9,7 +9,7 @@ interface Bullet extends Vec { vy: number }
 interface Enemy extends Vec { hp: number; vx: number; vy: number; r: number }
 interface Particle extends Vec { vx: number; vy: number; life: number; c: string }
 
-/** A small canvas homage to VoidRunner (the Pygame original lives on GitHub). */
+/** A keyboard version of VoidRunner (the Pygame original, steered by hand gestures, is on GitHub). */
 export default function VoidRunner() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<'ready' | 'playing' | 'over'>('ready');
@@ -41,7 +41,7 @@ export default function VoidRunner() {
       if (!isTop()) return;
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) e.preventDefault();
       keys.add(e.key.toLowerCase());
-      if ((e.key === ' ' || e.key === 'Enter') && statusRef.current !== 'playing') { reset(); setStatus('playing'); sfx.play('confirm', { volume: 0.5 }); }
+      if ((e.key === ' ' || e.key === 'Enter') && statusRef.current !== 'playing') { reset(); setStatus('playing'); sfx.play('powerUp', { volume: 0.4 }); }
     };
     const onUp = (e: KeyboardEvent) => keys.delete(e.key.toLowerCase());
     window.addEventListener('keydown', onDown);
@@ -61,7 +61,7 @@ export default function VoidRunner() {
         if (keys.has('arrowdown') || keys.has('s')) ship.y += sp * dt;
         ship.x = Math.max(12, Math.min(W - 12, ship.x)); ship.y = Math.max(H / 2, Math.min(H - 14, ship.y));
         cooldown -= dt;
-        if (keys.has(' ') && cooldown <= 0) { bullets.push({ x: ship.x, y: ship.y - 12, vy: -420 }); cooldown = 0.18; sfx.play('tick', { volume: 0.35, rate: 1.6 }); }
+        if (keys.has(' ') && cooldown <= 0) { bullets.push({ x: ship.x, y: ship.y - 12, vy: -420 }); cooldown = 0.18; sfx.play('laser', { volume: 0.22 }); }
         spawn -= dt;
         if (spawn <= 0) {
           const r = 9 + Math.random() * 6;
@@ -76,15 +76,15 @@ export default function VoidRunner() {
       // collisions
       for (const e of enemies) {
         for (const b of bullets) {
-          if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 3) { b.y = -99; e.hp -= 1; if (e.hp <= 0) { boom(e.x, e.y, '#ffb347'); sc += e.r > 13 ? 25 : 10; setScore(sc); sfx.play('glitch', { volume: 0.25, rate: 1.4 }); } else sfx.play('tick', { volume: 0.25 }); }
+          if (Math.hypot(e.x - b.x, e.y - b.y) < e.r + 3) { b.y = -99; e.hp -= 1; if (e.hp <= 0) { boom(e.x, e.y, '#ffb347'); sc += e.r > 13 ? 25 : 10; setScore(sc); sfx.play('explosion', { volume: 0.35 }); } else sfx.play('hit', { volume: 0.3 }); }
         }
         if (alive && inv <= 0 && statusRef.current === 'playing' && Math.hypot(e.x - ship.x, e.y - ship.y) < e.r + 9) {
-          e.hp = 0; boom(ship.x, ship.y, '#ff6a3d', 26); lives -= 1; inv = 1.5; sfx.play('error', { volume: 0.5 });
+          e.hp = 0; boom(ship.x, ship.y, '#ff6a3d', 26); lives -= 1; inv = 1.5; sfx.play('hurt', { volume: 0.45 });
           if (lives <= 0) { alive = false; setStatus('over'); if (sc > best) { setBest(sc); try { localStorage.setItem('voidrunner.best', String(sc)); } catch { /* ignore */ } } }
         }
       }
       enemies = enemies.filter((e) => e.hp > 0 && e.y < H + 30);
-      if (statusRef.current === 'playing' && sc >= wave * 150) { wave += 1; sfx.play('ding', { volume: 0.5 }); }
+      if (statusRef.current === 'playing' && sc >= wave * 150) { wave += 1; sfx.play('powerUp', { volume: 0.35 }); }
       parts = parts.filter((p) => (p.life -= dt) > 0);
       for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; ctx.fillStyle = p.c; ctx.globalAlpha = Math.max(0, p.life); ctx.fillRect(p.x, p.y, 3, 3); }
       ctx.globalAlpha = 1;
@@ -101,8 +101,8 @@ export default function VoidRunner() {
         ctx.fillStyle = Math.random() > 0.5 ? '#ffb347' : '#ff6a3d'; ctx.fillRect(ship.x - 4, ship.y + 10, 3, 4 + Math.random() * 4); ctx.fillRect(ship.x + 1, ship.y + 10, 3, 4 + Math.random() * 4);
       }
       // HUD
-      ctx.fillStyle = '#e4dfd2'; ctx.font = '14px "VT323", monospace';
-      ctx.fillText(`SCORE ${sc}`, 10, 18); ctx.fillText(`WAVE ${wave}`, W / 2 - 24, 18); ctx.fillText(`LIVES ${'♥'.repeat(Math.max(0, lives))}`, W - 84, 18);
+      ctx.fillStyle = '#c0c0c0'; ctx.font = '16px "VT323", monospace';
+      ctx.fillText(`SCORE ${sc}`, 10, 18); ctx.fillText(`WAVE ${wave}`, W / 2 - 24, 18); ctx.fillText(`SHIPS ${Math.max(0, lives)}`, W - 70, 18);
 
       raf = requestAnimationFrame(step);
     };
@@ -115,11 +115,11 @@ export default function VoidRunner() {
       <canvas ref={canvasRef} width={W} height={H} className="vr-canvas" tabIndex={0} aria-label="VoidRunner game. Arrow keys move, space shoots." />
       {status !== 'playing' && (
         <div className="vr-overlay">
-          <div className="vr-title">VOID<span>RUNNER</span></div>
-          {status === 'over' && <div className="vr-sub">GAME OVER · score {score} · best {best}</div>}
-          {status === 'ready' && <div className="vr-sub">Arrows / WASD to move · Space to shoot</div>}
-          <div className="vr-hint">Press Space to {status === 'over' ? 'play again' : 'start'}</div>
-          <div className="vr-credit">Homage to the Pygame original — <a href="https://github.com/ammarcodes29/VoidRunner" target="_blank" rel="noreferrer">source ↗</a></div>
+          <div className="vr-title">VOIDRUNNER</div>
+          {status === 'over' && <div className="vr-sub">GAME OVER   SCORE {score}   BEST {best}</div>}
+          {status === 'ready' && <div className="vr-sub">ARROWS OR WASD TO MOVE, SPACE TO FIRE</div>}
+          <div className="vr-hint">PRESS SPACE TO {status === 'over' ? 'PLAY AGAIN' : 'START'}</div>
+          <div className="vr-credit">The original is written in Python with Pygame: <a href="https://github.com/ammarcodes29/VoidRunner" target="_blank" rel="noreferrer">source code</a></div>
         </div>
       )}
     </div>

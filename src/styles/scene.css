@@ -13,11 +13,14 @@
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  transition: transform var(--zoom-ms) var(--ease-out);
+  /* a camera dolly: eases in and out, starts a beat after the button is pressed */
+  transition: transform var(--zoom-ms) cubic-bezier(0.62, 0, 0.3, 1) 120ms;
   will-change: transform;
 }
 /* while the machine is off, viewport changes must snap, not animate */
 .viewport.phase-off .stage { transition: none; }
+/* the camera pulls back only after the tube has collapsed */
+.viewport.phase-halt .stage { transition-delay: 380ms; }
 
 .stage-bg {
   position: absolute;
@@ -28,52 +31,67 @@
   pointer-events: none;
 }
 
-/* subtle film grain over the photo, disappears when zoomed (would look wrong scaled) */
+/* faint film grain over the photograph */
 .viewport::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.08;
+  opacity: 0.07;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   transition: opacity 600ms;
 }
-.viewport.is-zoomed::after { opacity: 0.035; }
+.viewport.is-zoomed::after { opacity: 0; }
 
-/* ───────────── light spill from the screen ───────────── */
+/* ───────────── things on the desk ───────────── */
+
+/* blinking "12:00": a soft dark patch over the digits, on for half of every second */
+.blink {
+  position: absolute;
+  pointer-events: none;
+  background: #060806;
+  border-radius: 2px;
+  filter: blur(0.8px);
+  opacity: 0;
+  animation: clock-blink 1s steps(1) infinite;
+}
+.blink-late { animation-delay: -0.37s; }
+@keyframes clock-blink { 50% { opacity: 1; } }
+
+/* light from the picture falling on the bezel, desk and keyboard */
 .spill {
   position: absolute;
   pointer-events: none;
   opacity: 0;
   border-radius: 40%;
-  background: radial-gradient(ellipse at 50% 42%,
-    rgba(140, 200, 255, 0.34) 0%,
-    rgba(90, 150, 230, 0.16) 35%,
-    rgba(60, 100, 180, 0.04) 60%,
+  background: radial-gradient(ellipse at 50% 40%,
+    rgba(150, 205, 220, 0.30) 0%,
+    rgba(100, 160, 190, 0.13) 36%,
+    rgba(60, 110, 150, 0.04) 60%,
     transparent 72%);
   mix-blend-mode: screen;
   filter: blur(6px);
-  transition: opacity 700ms ease 250ms;
+  transition: opacity 900ms ease;
 }
-.spill.is-on { opacity: 1; animation: spill-breathe 4s ease-in-out infinite; }
-
-@keyframes spill-breathe {
-  0%, 100% { opacity: 0.95; }
-  50% { opacity: 1; }
-}
+/* a black BIOS screen throws little light; a teal desktop throws a lot */
+.spill-powering { opacity: 0.08; }
+.spill-booting { opacity: 0.3; }
+.spill-desktop { opacity: 1; }
+.spill-shutdown { opacity: 0.35; }
+.spill-halt { opacity: 0; transition-duration: 300ms; }
 
 /* ───────────── power LED ───────────── */
 .led {
   position: absolute;
   border-radius: 50%;
-  background: #ff3b2f;
-  box-shadow: 0 0 3px 1px rgba(255, 60, 40, 0.75);
-  transition: background 200ms, box-shadow 200ms;
+  background: #e8392c;
+  box-shadow: 0 0 2px 0.6px rgba(255, 60, 40, 0.7);
+  transition: background 120ms, box-shadow 120ms;
   pointer-events: none;
 }
 .led.is-on {
-  background: #6cff7a;
-  box-shadow: 0 0 4px 1.5px rgba(90, 255, 120, 0.85);
+  background: #74f27a;
+  box-shadow: 0 0 3px 1px rgba(90, 255, 120, 0.75);
 }
 
 /* ───────────── physical power button ───────────── */
@@ -85,37 +103,80 @@
   cursor: pointer;
   border-radius: 3px;
   z-index: 3;
+  transition: box-shadow 160ms;
 }
-.power-btn:disabled { cursor: default; }
-.power-btn:active .power-ring { transform: scale(0.92); }
+.power-btn:hover, .power-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 210, 0.55);
+}
+.power-btn:active { box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7); background: rgba(0, 0, 0, 0.18); }
 
-.power-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px rgba(255, 220, 140, 0);
-  transition: box-shadow 200ms, transform 80ms;
-}
-.power-btn.is-idle .power-ring {
-  animation: ring-pulse 2.2s ease-in-out infinite;
-}
-.power-btn:hover .power-ring, .power-btn:focus-visible .power-ring {
-  box-shadow: 0 0 0 1px rgba(255, 220, 140, 0.9), 0 0 8px 2px rgba(255, 200, 100, 0.45);
-  animation: none;
-}
-@keyframes ring-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(255, 220, 140, 0.15), 0 0 0 0 rgba(255, 200, 100, 0); }
-  50% { box-shadow: 0 0 0 1px rgba(255, 220, 140, 0.75), 0 0 10px 3px rgba(255, 200, 100, 0.35); }
-}
-
-/* ───────────── the CRT glass ───────────── */
+/* ───────────── the CRT ───────────── */
 .glass {
   position: absolute;
   overflow: clip;
-  border-radius: 2.5px;
-  background: #060807;
+  border-radius: 3px;
   z-index: 2;
   isolation: isolate;
+}
+
+/* when the tube is on, its "black" is never quite black */
+.glass-glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(120, 140, 145, 0.16), rgba(90, 110, 120, 0.08) 62%, rgba(0, 0, 0, 0) 90%);
+  transition: opacity 1200ms ease;
+}
+.glass.is-on .glass-glow { opacity: 1; }
+.glass.is-halting .glass-glow { opacity: 0; transition-duration: 900ms; }
+
+/* power-on degauss: the picture tube shimmers with colour for a moment */
+.glass-degauss {
+  position: absolute;
+  inset: -20%;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse at 32% 40%, rgba(255, 70, 210, 0.35), transparent 55%),
+    radial-gradient(ellipse at 68% 60%, rgba(70, 255, 150, 0.3), transparent 55%),
+    radial-gradient(ellipse at 50% 30%, rgba(80, 120, 255, 0.25), transparent 50%);
+  mix-blend-mode: screen;
+  z-index: 3;
+  pointer-events: none;
+}
+.glass.is-warming .glass-degauss { animation: degauss 950ms cubic-bezier(0.2, 0.7, 0.3, 1) 200ms both; }
+@keyframes degauss {
+  0%   { opacity: 0; transform: none; }
+  6%   { opacity: 0.9; transform: translate(-4%, 3%) rotate(4deg); }
+  16%  { transform: translate(5%, -3%) rotate(-6deg); }
+  28%  { opacity: 0.7; transform: translate(-3%, 4%) rotate(5deg); }
+  42%  { transform: translate(3%, -2%) rotate(-3deg); }
+  60%  { opacity: 0.3; transform: translate(-1%, 1%) rotate(1deg); }
+  100% { opacity: 0; transform: none; }
+}
+
+.picture {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 2px / 2.4px;
+  background: #000;
+  z-index: 2;
+  opacity: 0;
+}
+.glass.is-on .picture { opacity: 1; }
+.glass.is-halting .picture { opacity: 1; transform-origin: 50% 50%; animation: tube-off 260ms cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+
+/* a cold tube: the image swells into place and brightens as the cathode heats up */
+.glass.is-warmup .picture { animation: tube-warm 1400ms cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+@keyframes tube-warm {
+  0%   { filter: brightness(0.15) contrast(0.7) blur(0.5px); transform: scale(0.985, 0.965); }
+  55%  { filter: brightness(1.12) contrast(0.95) blur(0.15px); transform: scale(1.003, 1.004); }
+  100% { filter: none; transform: none; }
+}
+@keyframes tube-off {
+  0%   { transform: none; filter: brightness(1); }
+  70%  { transform: scale(1, 0.012); filter: brightness(3); }
+  100% { transform: scale(0.98, 0.004); filter: brightness(5); opacity: 0; }
 }
 
 .surface {
@@ -123,158 +184,183 @@
   left: 0;
   top: 0;
   transform-origin: 0 0;
-  background: #060807;
+  background: #000;
   overflow: clip;
   contain: layout style paint;
 }
 
-/* CRT "tube open / tube collapse" via clip-path, straight from the 90s */
-.glass.is-off .surface { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); }
-.glass.is-on .surface  { animation: crt-open 520ms cubic-bezier(0.215, 0.61, 0.355, 1) 120ms both; }
-.glass.is-closing .surface { animation: crt-close 460ms cubic-bezier(0.215, 0.61, 0.355, 1) 620ms forwards; }
+/* the collapsing beam: a bright line, then a dot that lingers */
+.crt-collapse, .crt-afterglow { position: absolute; pointer-events: none; opacity: 0; z-index: 4; }
+.crt-collapse {
+  left: 4%; right: 4%; top: 50%;
+  height: 1.2px; margin-top: -0.6px;
+  background: rgba(235, 245, 255, 0.95);
+  box-shadow: 0 0 3px 1px rgba(170, 210, 255, 0.7);
+}
+.glass.is-halting .crt-collapse { animation: beam-line 320ms ease-in 150ms both; }
+@keyframes beam-line {
+  0%   { opacity: 0; transform: scaleX(1); }
+  15%  { opacity: 1; }
+  100% { opacity: 0.9; transform: scaleX(0.01); }
+}
+.crt-afterglow {
+  left: 50%; top: 50%;
+  width: 8px; height: 8px; margin: -4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(240, 248, 255, 1) 0 14%, rgba(170, 205, 255, 0.55) 30%, transparent 70%);
+}
+.glass.is-halting .crt-afterglow { animation: afterglow 1500ms cubic-bezier(0.1, 0.6, 0.3, 1) 440ms both; }
+@keyframes afterglow {
+  0%   { opacity: 1; transform: scale(1.2); }
+  100% { opacity: 0; transform: scale(0.35); }
+}
 
-@keyframes crt-open {
-  0%   { clip-path: polygon(50% 49.4%, 50% 49.4%, 50% 50.6%, 50% 50.6%); filter: brightness(3); }
-  40%  { clip-path: polygon(0 49.4%, 100% 49.4%, 100% 50.6%, 0 50.6%); filter: brightness(2.2); }
-  100% { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); filter: brightness(1); }
-}
-@keyframes crt-close {
-  0%   { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); filter: brightness(1); }
-  60%  { clip-path: polygon(0 49.6%, 100% 49.6%, 100% 50.4%, 0 50.4%); filter: brightness(2.6); }
-  100% { clip-path: polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%); filter: brightness(4); }
+/* phosphor rows (scaled with the picture, so they line up with its pixels) */
+.crt-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30000;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.13) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(to right, rgba(255, 0, 0, 0.025) 0 1px, rgba(0, 255, 0, 0.02) 1px 2px, rgba(0, 0, 255, 0.03) 2px 3px);
 }
 
-/* overlays: inside the surface (scaled with the OS) … */
-.crt { position: absolute; inset: 0; pointer-events: none; }
-.crt-scanlines {
-  background: repeating-linear-gradient(to bottom,
-    rgba(0, 0, 0, 0.16) 0px, rgba(0, 0, 0, 0.16) 1px,
-    transparent 1px, transparent 3px);
-  mix-blend-mode: multiply;
-  z-index: 50;
-}
-.crt-rgb {
-  background: repeating-linear-gradient(to right,
-    rgba(255, 0, 0, 0.045) 0px, rgba(0, 255, 0, 0.03) 1px, rgba(0, 0, 255, 0.045) 2px, transparent 3px);
+/* the glass in front of the picture: room reflections from the photo, the lamp, the curve */
+.glass-reflection {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
   mix-blend-mode: screen;
-  z-index: 50;
+  opacity: 0.5;
 }
-/* … and on the glass (constant regardless of OS scale) */
-.crt-vignette {
-  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.22) 85%, rgba(0, 0, 0, 0.55) 100%);
-  z-index: 60;
-}
-.crt-reflection {
-  background: linear-gradient(115deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.02) 28%, transparent 45%, transparent 80%, rgba(255, 255, 255, 0.03) 100%);
-  z-index: 61;
-}
-.crt-flicker {
-  background: rgba(200, 220, 255, 0.04);
-  z-index: 62;
-  opacity: 0;
-}
-.glass.is-on .crt-flicker { animation: flicker 3.7s steps(1) infinite; }
-@keyframes flicker {
-  0%, 92%, 100% { opacity: 0; }
-  93% { opacity: 1; }
-  94% { opacity: 0; }
-  96% { opacity: 0.6; }
-  97% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .glass.is-on .crt-flicker { animation: none; }
-  .spill.is-on { animation: none; }
+.glass-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse 55% 40% at 86% 10%, rgba(255, 244, 222, 0.07), transparent 70%),
+    radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.2) 86%, rgba(0, 0, 0, 0.5) 100%);
+  box-shadow: inset 0 0 4px 1px rgba(0, 0, 0, 0.55);
 }
 
-/* the machine glows when it is on */
-.glass.is-on { box-shadow: 0 0 6px 1px rgba(150, 200, 255, 0.35), 0 0 24px 6px rgba(90, 140, 220, 0.18); }
+/* the custom cursor lives in the picture; the real one disappears over it */
+.glass.has-cursor .picture,
+.glass.has-cursor .picture * { cursor: none !important; }
 
 /* ───────────── shutdown text ───────────── */
 .shutdown-screen {
-  position: absolute; inset: 0; z-index: 40;
+  position: absolute; inset: 0; z-index: 25000;
   display: grid; place-items: center;
-  background: var(--os-navy);
-  color: #fff;
+  background: #000;
+  color: #f0f0f0;
   font-family: var(--font-ui);
-  font-size: 26px;
-  animation: fade-in 200ms both;
+  font-size: 15px;
 }
-@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
 
-/* ───────────── HUD ───────────── */
+/* ───────────── around the photo ───────────── */
 .hud {
   position: absolute;
   z-index: 20;
-  transition: opacity 600ms ease, transform 600ms var(--ease-out);
-  font-family: var(--font-bios);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.8), 0 0 12px rgba(0, 0, 0, 0.6);
+  transition: opacity 500ms ease;
+  color: #ece6d8;
+  font-family: var(--font-hud);
 }
-.hud.is-hidden { opacity: 0; pointer-events: none; transform: translateY(-6px); }
+.hud.is-hidden { opacity: 0; pointer-events: none; transition-duration: 250ms; }
 
-.hud-top {
-  left: clamp(16px, 3vw, 44px);
-  top: clamp(14px, 3vh, 36px);
-  line-height: 1.05;
+.hud-id {
+  left: clamp(18px, 3vw, 44px);
+  top: clamp(16px, 3.2vh, 38px);
+  max-width: 34ch;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
 }
 .hud-name {
-  font-size: clamp(26px, 3.6vw, 44px);
-  color: #f2ecd9;
-  letter-spacing: 0.02em;
+  margin: 0;
+  font-size: clamp(22px, 2.3vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
 }
-.hud-title {
-  font-size: clamp(16px, 1.6vw, 22px);
-  color: var(--os-gold-2);
-  margin-top: 4px;
-  letter-spacing: 0.04em;
+.hud-role {
+  margin: 4px 0 0;
+  font-size: clamp(14px, 1.2vw, 16px);
+  color: #d6cfbf;
 }
+.hud-status {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #b4ad9e;
+  text-wrap: pretty;
+}
+.hud-links { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; font-size: 13px; }
+.hud-links a { color: #ece6d8; text-decoration: underline; text-decoration-color: rgba(236, 230, 216, 0.35); text-underline-offset: 3px; }
+.hud-links a:hover { text-decoration-color: currentColor; }
 
-.hud-bottom {
+.hud-hint {
   left: 50%;
   bottom: clamp(18px, 4vh, 40px);
   transform: translateX(-50%);
   text-align: center;
+  width: max-content;
+  max-width: calc(100vw - 40px);
 }
-.hud.is-hidden.hud-bottom { transform: translate(-50%, 8px); }
-.hud-hint {
-  font-size: clamp(16px, 1.5vw, 20px);
-  color: rgba(242, 236, 217, 0.72);
-  letter-spacing: 0.05em;
-  animation: hint-pulse 2.6s ease-in-out infinite;
+.hud-hint p {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(236, 230, 216, 0.8);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
 }
-@keyframes hint-pulse { 0%, 100% { opacity: 0.55 } 50% { opacity: 1 } }
-
 .hud-power {
-  font-family: var(--font-ui);
-  font-size: 18px;
-  padding: 12px 22px;
-  border: 2px solid var(--os-gold);
-  background: rgba(10, 8, 6, 0.75);
-  color: var(--os-gold-2);
-  border-radius: 4px;
+  font: inherit;
+  font-size: 15px;
+  padding: 11px 20px;
+  border: 1px solid rgba(236, 230, 216, 0.45);
+  background: rgba(12, 10, 8, 0.82);
+  color: #ece6d8;
+  border-radius: 6px;
   cursor: pointer;
-  box-shadow: 0 0 18px rgba(229, 168, 35, 0.25);
 }
-.hud-power-glyph { font-size: 20px; margin-right: 6px; }
 
 .hud-sound {
   right: clamp(14px, 3vw, 36px);
   bottom: clamp(14px, 3vh, 30px);
-  width: 44px; height: 44px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(10, 8, 6, 0.55);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(236, 230, 216, 0.22);
+  background: rgba(12, 10, 8, 0.7);
+  color: #ece6d8;
+  font: inherit;
+  font-size: 12px;
   cursor: pointer;
-  font-size: 18px;
-  display: grid; place-items: center;
-  backdrop-filter: blur(4px);
   z-index: 30;
 }
-.hud-sound:hover { border-color: rgba(255, 255, 255, 0.45); }
+.hud-sound:hover { border-color: rgba(236, 230, 216, 0.5); }
+.hud-sound.is-quiet { opacity: 0.35; }
+.hud-sound.is-quiet:hover, .hud-sound.is-quiet:focus-visible { opacity: 1; }
 
-/* ───────────── full-viewport OS (mobile) ───────────── */
+/* phones: the name block runs onto the monitor's light bezel, and the power
+   button would sit on top of the sound toggle */
+@media (max-width: 520px) {
+  .hud-id { text-shadow: 0 1px 2px #000, 0 0 3px #000, 0 0 10px rgba(0, 0, 0, 0.9); }
+  .hud-hint { bottom: calc(clamp(14px, 3vh, 30px) + 50px); }
+}
+
+/* ───────────── full-viewport OS (phones) ───────────── */
 .full-os {
   position: fixed;
   inset: 0;
   z-index: 40;
-  animation: fade-in 400ms both;
+  background: #000;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blink { animation: none; }
+  .glass.is-warming .glass-degauss, .glass.is-warmup .picture { animation: none; }
+  .viewport.phase-halt .stage, .stage { transition-delay: 0ms; }
 }

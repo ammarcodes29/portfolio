@@ -1,24 +1,24 @@
 import type { AppId } from '../../state/store';
-import About from './About';
+import Notepad from './Notepad';
 import Projects from './Projects';
-import Experience from './Experience';
+import WordPad from './WordPad';
 import Terminal from './Terminal';
 import Resume from './Resume';
-import Contact from './Contact';
-import Navigator from './Navigator';
+import Mail from './Mail';
+import Browser from './Browser';
 import VoidRunner from './VoidRunner';
-import Trash from './Trash';
+import RecycleBin from './RecycleBin';
 
 export default function AppContent({ id, arg }: { id: AppId; arg?: string }) {
   switch (id) {
-    case 'about': return <About />;
+    case 'about': return <Notepad />;
     case 'projects': return <Projects initial={arg} />;
-    case 'experience': return <Experience />;
+    case 'experience': return <WordPad />;
     case 'terminal': return <Terminal />;
     case 'resume': return <Resume />;
-    case 'contact': return <Contact />;
-    case 'navigator': return <Navigator />;
+    case 'contact': return <Mail />;
+    case 'internet': return <Browser />;
     case 'voidrunner': return <VoidRunner />;
-    case 'trash': return <Trash />;
+    case 'trash': return <RecycleBin />;
   }
 }

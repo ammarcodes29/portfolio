@@ -1,202 +1,261 @@
-import type { ReactElement, SVGProps } from 'react';
+import { useId, type ReactElement } from 'react';
 import type { AppId } from '../state/store';
+import type { ProjectKind } from '../data/portfolio';
 
-type P = SVGProps<SVGSVGElement>;
-const base = (p: P): P => ({ viewBox: '0 0 32 32', shapeRendering: 'crispEdges', width: 32, height: 32, ...p });
+/**
+ * Pixel icons on a 32×32 grid in the 16-colour VGA palette, lit from the
+ * top-left with black outlines, the way late-90s system icons were drawn.
+ * Each icon is a list of filled rectangles.
+ */
 
-/** Spartan helmet mark, used as the OS logo. */
-export function SpartanLogo(p: P) {
+const K = '#000000', W = '#ffffff', S = '#c0c0c0', G = '#808080', N = '#000080', B = '#0000ff',
+  T = '#008080', C = '#00ffff', Y = '#ffff00', O = '#808000', R = '#ff0000', M = '#800000',
+  GR = '#008000', L = '#00ff00';
+
+type Rect = [fill: string, x: number, y: number, w?: number, h?: number];
+
+/**
+ * `selected` lays a 50% checkerboard of the selection colour over the icon's
+ * own pixels, which is how the shell showed a selected icon.
+ */
+function Pix({ rects, size = 32, title, selected }: { rects: Rect[]; size?: number; title?: string; selected?: boolean }) {
+  const id = `dither${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const draw = (fill?: string) => rects.map(([f, x, y, w = 1, h = 1], i) => <rect key={i} x={x} y={y} width={w} height={h} fill={fill ?? f} />);
   return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="6" y="8" width="20" height="20" fill="#e5a823" />
-      <rect x="8" y="6" width="16" height="2" fill="#e5a823" />
-      <rect x="10" y="4" width="12" height="2" fill="#e5a823" />
-      <rect x="4" y="12" width="2" height="12" fill="#e5a823" />
-      <rect x="26" y="12" width="2" height="12" fill="#e5a823" />
-      <rect x="12" y="2" width="8" height="2" fill="#0b2545" />
-      <rect x="14" y="0" width="4" height="2" fill="#0b2545" />
-      <rect x="15" y="4" width="2" height="6" fill="#0b2545" />
-      <rect x="9" y="15" width="14" height="4" fill="#0b2545" />
-      <rect x="12" y="19" width="2" height="7" fill="#0b2545" />
-      <rect x="18" y="19" width="2" height="7" fill="#0b2545" />
-      <rect x="14" y="21" width="4" height="7" fill="#0b2545" />
-      <rect x="10" y="12" width="3" height="2" fill="#f6c65a" />
-      <rect x="19" y="12" width="3" height="2" fill="#f6c65a" />
+    <svg viewBox="0 0 32 32" width={size} height={size} shapeRendering="crispEdges" aria-hidden={title ? undefined : true} role={title ? 'img' : undefined}>
+      {title && <title>{title}</title>}
+      {draw()}
+      {selected && (
+        <>
+          <defs>
+            <pattern id={id} width="2" height="2" patternUnits="userSpaceOnUse">
+              <rect width="1" height="1" fill={N} />
+              <rect x="1" y="1" width="1" height="1" fill={N} />
+            </pattern>
+          </defs>
+          {draw(`url(#${id})`)}
+        </>
+      )}
     </svg>
   );
 }
 
-function ReadmeIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="6" y="2" width="16" height="28" fill="#fbf8ef" />
-      <rect x="20" y="2" width="2" height="8" fill="#b9b3a4" />
-      <rect x="18" y="2" width="4" height="2" fill="#b9b3a4" />
-      <rect x="22" y="8" width="4" height="22" fill="#fbf8ef" />
-      <rect x="22" y="8" width="4" height="2" fill="#b9b3a4" />
-      <rect x="9" y="12" width="14" height="2" fill="#0b2545" />
-      <rect x="9" y="16" width="10" height="2" fill="#55504a" />
-      <rect x="9" y="20" width="12" height="2" fill="#55504a" />
-      <rect x="9" y="24" width="8" height="2" fill="#55504a" />
-      <rect x="5" y="1" width="18" height="1" fill="#55504a" /><rect x="5" y="1" width="1" height="30" fill="#55504a" />
-      <rect x="5" y="30" width="22" height="1" fill="#55504a" /><rect x="26" y="8" width="1" height="23" fill="#55504a" />
-    </svg>
-  );
+/** A sheet of paper with the top-right corner folded over. */
+const page = (): Rect[] => [
+  [K, 6, 1, 14, 1], [K, 6, 1, 1, 30], [K, 6, 30, 20, 1], [K, 25, 7, 1, 24],
+  [K, 20, 1], [K, 21, 2], [K, 22, 3], [K, 23, 4], [K, 24, 5], [K, 25, 6],
+  [W, 7, 2, 12, 28], [W, 19, 7, 6, 23],
+  [K, 19, 2, 1, 5], [K, 19, 6, 6, 1],
+  [S, 20, 2], [S, 20, 3, 2, 1], [S, 20, 4, 3, 1], [S, 20, 5, 4, 1],
+  [S, 24, 8, 1, 22], [S, 8, 29, 17, 1],
+];
+
+const textLines = (lens: number[], y0 = 10, color = G): Rect[] => lens.map((len, i) => [color, 9, y0 + i * 3, len, 1]);
+
+const shortcutArrow: Rect[] = [
+  [K, 0, 22, 10, 10], [W, 1, 23, 8, 8],
+  [K, 3, 26, 1, 4], [K, 3, 26, 4, 1], [K, 4, 27], [K, 5, 28], [K, 6, 27, 1, 1], [K, 7, 26, 1, 1],
+  [K, 4, 25, 4, 1], [K, 7, 25, 1, 3],
+];
+
+const ICONS = {
+  textfile: (): Rect[] => [...page(), ...textLines([12, 10, 13, 8, 12, 11, 6], 9)],
+
+  document: (): Rect[] => [
+    ...page(),
+    [N, 9, 9, 10, 2],
+    [T, 9, 14, 5, 5], [C, 10, 15, 2, 2], [GR, 11, 17, 3, 2],
+    [G, 15, 14, 6, 1], [G, 15, 16, 6, 1], [G, 15, 18, 5, 1],
+    ...textLines([12, 13, 9], 21),
+  ],
+
+  pdf: (): Rect[] => [
+    ...page(),
+    [G, 9, 5, 9, 1],
+    [M, 7, 11, 18, 9], [R, 7, 11, 18, 8],
+    // P
+    [W, 9, 13, 1, 5], [W, 10, 13, 2, 1], [W, 12, 14, 1, 1], [W, 10, 15, 2, 1],
+    // D
+    [W, 14, 13, 1, 5], [W, 15, 13, 1, 1], [W, 16, 14, 1, 3], [W, 15, 17, 1, 1],
+    // F
+    [W, 19, 13, 1, 5], [W, 20, 13, 3, 1], [W, 20, 15, 2, 1],
+    ...textLines([13, 10], 23),
+  ],
+
+  folder: (): Rect[] => [
+    [K, 2, 6, 11, 1], [K, 1, 7, 1, 2], [K, 13, 7, 1, 2],
+    [Y, 2, 7, 11, 2], [W, 2, 7, 11, 1],
+    [K, 1, 9, 30, 1], [K, 1, 9, 1, 19], [K, 1, 27, 30, 1], [K, 30, 9, 1, 19],
+    [Y, 2, 10, 28, 17],
+    [W, 2, 10, 28, 1], [W, 2, 10, 1, 17],
+    [O, 2, 26, 28, 1], [O, 29, 11, 1, 16],
+  ],
+
+  console: (): Rect[] => [
+    [K, 1, 3, 30, 26], [S, 2, 4, 28, 24], [W, 2, 4, 28, 1], [W, 2, 4, 1, 24], [G, 29, 5, 1, 23], [G, 3, 27, 27, 1],
+    [N, 3, 5, 26, 4], [W, 4, 6, 2, 2], [S, 24, 6, 4, 2],
+    [K, 3, 10, 26, 16],
+    // C:\>
+    [S, 6, 13, 3, 1], [S, 5, 14, 1, 3], [S, 6, 17, 3, 1],
+    [S, 10, 14, 1, 1], [S, 10, 16, 1, 1],
+    [S, 12, 13, 1, 1], [S, 13, 14, 1, 1], [S, 14, 15, 1, 1], [S, 15, 16, 1, 1], [S, 16, 17, 1, 1],
+    [S, 18, 13, 1, 1], [S, 19, 14, 1, 1], [S, 20, 15, 1, 1], [S, 19, 16, 1, 1], [S, 18, 17, 1, 1],
+    [W, 22, 17, 3, 1],
+  ],
+
+  globe: (): Rect[] => [
+    [K, 11, 2, 10, 1], [K, 8, 3, 3, 1], [K, 21, 3, 3, 1], [K, 6, 4, 2, 1], [K, 24, 4, 2, 1],
+    [K, 5, 5, 1, 1], [K, 26, 5, 1, 1], [K, 4, 6, 1, 2], [K, 27, 6, 1, 2], [K, 3, 8, 1, 3], [K, 28, 8, 1, 3],
+    [K, 2, 11, 1, 10], [K, 29, 11, 1, 10],
+    [K, 3, 21, 1, 3], [K, 28, 21, 1, 3], [K, 4, 24, 1, 2], [K, 27, 24, 1, 2], [K, 5, 26, 1, 1], [K, 26, 26, 1, 1],
+    [K, 6, 27, 2, 1], [K, 24, 27, 2, 1], [K, 8, 28, 3, 1], [K, 21, 28, 3, 1], [K, 11, 29, 10, 1],
+    [B, 11, 3, 10, 26], [B, 8, 4, 16, 24], [B, 6, 5, 20, 22], [B, 5, 6, 22, 20], [B, 4, 8, 24, 16], [B, 3, 11, 26, 10],
+    // land
+    [GR, 9, 6, 6, 3], [GR, 7, 9, 9, 4], [GR, 10, 13, 5, 5], [GR, 12, 18, 3, 4],
+    [GR, 18, 7, 5, 2], [GR, 19, 9, 6, 5], [GR, 21, 14, 4, 6], [GR, 23, 20, 2, 3],
+    [L, 9, 6, 3, 1], [L, 7, 9, 3, 1], [L, 18, 7, 3, 1], [L, 19, 9, 2, 1],
+    // shine
+    [C, 8, 5, 2, 1], [C, 6, 7, 1, 2], [W, 7, 6, 1, 1],
+  ],
+
+  mail: (): Rect[] => [
+    [K, 1, 7, 30, 1], [K, 1, 7, 1, 19], [K, 1, 25, 30, 1], [K, 30, 7, 1, 19],
+    [W, 2, 8, 28, 17],
+    [S, 2, 24, 28, 1], [S, 29, 8, 1, 17],
+    [G, 3, 9, 2, 1], [G, 5, 10, 2, 1], [G, 7, 11, 2, 1], [G, 9, 12, 2, 1], [G, 11, 13, 2, 1], [G, 13, 14, 2, 1],
+    [G, 27, 9, 2, 1], [G, 25, 10, 2, 1], [G, 23, 11, 2, 1], [G, 21, 12, 2, 1], [G, 19, 13, 2, 1], [G, 17, 14, 2, 1],
+    [G, 15, 15, 2, 1],
+    [G, 3, 23, 3, 1], [G, 6, 22, 3, 1], [G, 9, 21, 2, 1], [G, 26, 23, 3, 1], [G, 23, 22, 3, 1], [G, 21, 21, 2, 1],
+    [R, 24, 10, 4, 4], [M, 24, 13, 4, 1],
+  ],
+
+  ship: (): Rect[] => [
+    [K, 1, 1, 30, 30], [N, 2, 2, 28, 28], [K, 3, 3, 26, 26],
+    [W, 6, 6], [W, 24, 8], [W, 8, 22], [W, 25, 24], [S, 18, 5], [S, 5, 15],
+    [S, 15, 6, 2, 4],
+    [W, 13, 10, 6, 8], [W, 14, 8, 4, 2],
+    [R, 9, 14, 4, 6], [R, 19, 14, 4, 6],
+    [G, 11, 18, 10, 3],
+    [C, 15, 11, 2, 3],
+    [Y, 13, 21, 2, 3], [Y, 17, 21, 2, 3], [R, 14, 24, 1, 2], [R, 17, 24, 1, 2],
+  ],
+
+  recycle: (): Rect[] => [
+    [K, 6, 5, 20, 1], [K, 5, 6, 1, 3], [K, 26, 6, 1, 3], [K, 6, 9, 20, 1],
+    [S, 6, 6, 20, 3], [W, 6, 6, 20, 1], [G, 6, 8, 20, 1],
+    [K, 7, 10, 1, 19], [K, 24, 10, 1, 19], [K, 8, 29, 16, 1],
+    [S, 8, 10, 16, 19], [W, 8, 10, 1, 19],
+    [G, 10, 11, 1, 17], [G, 13, 11, 1, 17], [G, 16, 11, 1, 17], [G, 19, 11, 1, 17], [G, 22, 11, 1, 17],
+    [G, 9, 14, 15, 1], [G, 9, 19, 15, 1], [G, 9, 24, 15, 1],
+  ],
+
+  computer: (): Rect[] => [
+    [K, 3, 2, 26, 20], [S, 4, 3, 24, 18], [W, 4, 3, 24, 1], [W, 4, 3, 1, 18], [G, 27, 4, 1, 17], [G, 5, 20, 22, 1],
+    [K, 6, 5, 20, 13], [T, 7, 6, 18, 11], [C, 8, 7, 4, 1],
+    [L, 24, 19, 2, 1],
+    [K, 10, 22, 12, 1], [G, 11, 22, 10, 2],
+    [K, 4, 24, 24, 6], [S, 5, 25, 22, 4], [W, 5, 25, 22, 1], [G, 5, 28, 22, 1], [K, 20, 26, 5, 1],
+  ],
+
+  webpage: (): Rect[] => [
+    ...page(),
+    [B, 9, 9, 13, 4], [W, 10, 10, 3, 1], [C, 15, 10, 5, 2],
+    [GR, 9, 15, 4, 4], [L, 10, 16, 2, 1],
+    [G, 14, 15, 7, 1], [G, 14, 17, 7, 1], [G, 9, 21, 12, 1], [B, 9, 24, 8, 1],
+    ...shortcutArrow,
+  ],
+
+  programs: (): Rect[] => [
+    ...ICONS.folder(),
+    [K, 12, 13, 15, 11], [S, 13, 14, 13, 9], [N, 13, 14, 13, 2], [W, 14, 17, 11, 5],
+  ],
+
+  documents: (): Rect[] => [
+    ...ICONS.folder(),
+    [K, 13, 12, 12, 13], [W, 14, 13, 10, 11], [G, 15, 15, 7, 1], [G, 15, 17, 8, 1], [G, 15, 19, 6, 1], [G, 15, 21, 7, 1],
+  ],
+
+  run: (): Rect[] => [
+    [K, 2, 5, 26, 21], [S, 3, 6, 24, 19], [N, 3, 6, 24, 3], [W, 3, 9, 24, 1],
+    [W, 6, 13, 18, 4], [K, 6, 13, 18, 1], [K, 6, 13, 1, 4],
+    [K, 18, 19, 9, 2], [K, 25, 17, 1, 6], [K, 26, 18, 1, 4], [K, 27, 19, 1, 2],
+  ],
+
+  shutdown: (): Rect[] => ICONS.computer(),
+
+  error: (): Rect[] => [
+    [K, 11, 2, 10, 1], [K, 8, 3, 3, 1], [K, 21, 3, 3, 1], [K, 6, 4, 2, 1], [K, 24, 4, 2, 1],
+    [K, 5, 5, 1, 2], [K, 26, 5, 1, 2], [K, 4, 7, 1, 2], [K, 27, 7, 1, 2], [K, 3, 9, 1, 3], [K, 28, 9, 1, 3],
+    [K, 2, 12, 1, 8], [K, 29, 12, 1, 8],
+    [K, 3, 20, 1, 3], [K, 28, 20, 1, 3], [K, 4, 23, 1, 2], [K, 27, 23, 1, 2], [K, 5, 25, 1, 2], [K, 26, 25, 1, 2],
+    [K, 6, 27, 2, 1], [K, 24, 27, 2, 1], [K, 8, 28, 3, 1], [K, 21, 28, 3, 1], [K, 11, 29, 10, 1],
+    [R, 11, 3, 10, 26], [R, 8, 4, 16, 24], [R, 6, 5, 20, 22], [R, 5, 7, 22, 18], [R, 4, 9, 24, 14], [R, 3, 12, 26, 8],
+    [W, 10, 10, 3, 2], [W, 12, 12, 2, 2], [W, 14, 14, 4, 4], [W, 18, 18, 2, 2], [W, 19, 20, 3, 2],
+    [W, 19, 10, 3, 2], [W, 18, 12, 2, 2], [W, 12, 18, 2, 2], [W, 10, 20, 3, 2],
+    [K, 13, 30, 8, 1],
+  ],
+
+  info: (): Rect[] => [
+    [K, 6, 2, 20, 1], [K, 4, 3, 2, 1], [K, 26, 3, 2, 1], [K, 3, 4, 1, 2], [K, 28, 4, 1, 2], [K, 2, 6, 1, 12], [K, 29, 6, 1, 12],
+    [K, 3, 18, 1, 2], [K, 28, 18, 1, 2], [K, 4, 20, 2, 1], [K, 26, 20, 2, 1], [K, 14, 21, 12, 1], [K, 6, 21, 3, 1],
+    [K, 9, 22, 1, 3], [K, 10, 25, 1, 1], [K, 11, 24, 1, 1], [K, 12, 23, 1, 1], [K, 13, 22, 1, 1],
+    [W, 6, 3, 20, 18], [W, 4, 4, 24, 14], [W, 3, 6, 26, 12], [W, 4, 18, 24, 2], [W, 9, 20, 5, 2], [W, 10, 22, 2, 2],
+    [B, 15, 5, 3, 3],
+    [B, 13, 10, 5, 2], [B, 15, 12, 3, 6], [B, 13, 17, 7, 2],
+  ],
+
+  warning: (): Rect[] => [
+    [K, 15, 2, 2, 1], [K, 14, 3, 1, 2], [K, 17, 3, 1, 2], [K, 13, 5, 1, 2], [K, 18, 5, 1, 2], [K, 12, 7, 1, 2], [K, 19, 7, 1, 2],
+    [K, 11, 9, 1, 2], [K, 20, 9, 1, 2], [K, 10, 11, 1, 2], [K, 21, 11, 1, 2], [K, 9, 13, 1, 2], [K, 22, 13, 1, 2],
+    [K, 8, 15, 1, 2], [K, 23, 15, 1, 2], [K, 7, 17, 1, 2], [K, 24, 17, 1, 2], [K, 6, 19, 1, 2], [K, 25, 19, 1, 2],
+    [K, 5, 21, 1, 2], [K, 26, 21, 1, 2], [K, 4, 23, 1, 3], [K, 27, 23, 1, 3], [K, 4, 26, 24, 1],
+    [Y, 15, 3, 2, 2], [Y, 14, 5, 4, 2], [Y, 13, 7, 6, 2], [Y, 12, 9, 8, 2], [Y, 11, 11, 10, 2], [Y, 10, 13, 12, 2],
+    [Y, 9, 15, 14, 2], [Y, 8, 17, 16, 2], [Y, 7, 19, 18, 2], [Y, 6, 21, 20, 2], [Y, 5, 23, 22, 3],
+    [K, 15, 9, 2, 9], [K, 15, 20, 2, 2],
+  ],
+
+  speaker: (): Rect[] => [
+    [K, 4, 11, 7, 10], [S, 5, 12, 5, 8], [W, 5, 12, 5, 1],
+    [K, 11, 9, 2, 14], [K, 13, 7, 2, 18], [K, 15, 5, 2, 22], [K, 17, 4, 1, 24],
+    [S, 11, 11, 2, 10], [S, 13, 9, 2, 14], [W, 13, 9, 2, 2], [S, 15, 7, 2, 18],
+  ],
+
+  logo: (): Rect[] => [
+    [K, 2, 4, 28, 24], [S, 3, 5, 26, 22],
+    [K, 6, 8, 20, 4], [Y, 7, 9, 18, 2],
+    [K, 6, 14, 20, 4], [R, 7, 15, 18, 2],
+    [K, 6, 20, 20, 4], [B, 7, 21, 18, 2],
+  ],
+} satisfies Record<string, () => Rect[]>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 32, title, selected }: { name: IconName; size?: number; title?: string; selected?: boolean }): ReactElement {
+  return <Pix rects={ICONS[name]()} size={size} title={title} selected={selected} />;
 }
 
-function FolderIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="2" y="6" width="12" height="4" fill="#c7961b" />
-      <rect x="2" y="9" width="28" height="19" fill="#e5a823" />
-      <rect x="2" y="13" width="28" height="15" fill="#f6c65a" />
-      <rect x="1" y="5" width="12" height="1" fill="#5a4308" /><rect x="1" y="5" width="1" height="24" fill="#5a4308" />
-      <rect x="1" y="28" width="30" height="1" fill="#5a4308" /><rect x="30" y="8" width="1" height="21" fill="#5a4308" />
-      <rect x="13" y="8" width="18" height="1" fill="#5a4308" />
-      <rect x="5" y="17" width="10" height="2" fill="#0b2545" />
-      <rect x="5" y="21" width="14" height="2" fill="#0b2545" />
-    </svg>
-  );
-}
-
-function BriefcaseIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="11" y="4" width="10" height="4" fill="#6b4a1c" />
-      <rect x="13" y="6" width="6" height="2" fill="#3a2810" />
-      <rect x="2" y="8" width="28" height="20" fill="#8f5f24" />
-      <rect x="2" y="8" width="28" height="2" fill="#b47a32" />
-      <rect x="2" y="16" width="28" height="2" fill="#5a3b14" />
-      <rect x="13" y="15" width="6" height="4" fill="#e5a823" />
-      <rect x="1" y="7" width="30" height="1" fill="#2a1a08" /><rect x="1" y="7" width="1" height="22" fill="#2a1a08" />
-      <rect x="1" y="28" width="30" height="1" fill="#2a1a08" /><rect x="30" y="7" width="1" height="22" fill="#2a1a08" />
-    </svg>
-  );
-}
-
-function TerminalIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="1" y="3" width="30" height="24" fill="#d3cdbd" />
-      <rect x="3" y="5" width="26" height="18" fill="#0a0e0b" />
-      <rect x="6" y="9" width="2" height="2" fill="#9dffb0" /><rect x="8" y="11" width="2" height="2" fill="#9dffb0" /><rect x="6" y="13" width="2" height="2" fill="#9dffb0" />
-      <rect x="12" y="13" width="8" height="2" fill="#9dffb0" />
-      <rect x="6" y="18" width="2" height="2" fill="#9dffb0" />
-      <rect x="10" y="27" width="12" height="2" fill="#8f887a" />
-      <rect x="1" y="2" width="30" height="1" fill="#4a453d" /><rect x="0" y="3" width="1" height="24" fill="#4a453d" />
-      <rect x="31" y="3" width="1" height="24" fill="#4a453d" /><rect x="1" y="27" width="30" height="1" fill="#4a453d" />
-    </svg>
-  );
-}
-
-function PdfIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="6" y="2" width="20" height="28" fill="#fbf8ef" />
-      <rect x="6" y="12" width="20" height="8" fill="#c8372d" />
-      <rect x="8" y="14" width="2" height="4" fill="#fff" /><rect x="10" y="14" width="2" height="2" fill="#fff" />
-      <rect x="13" y="14" width="2" height="4" fill="#fff" /><rect x="15" y="14" width="2" height="4" fill="#fff" /><rect x="15" y="14" width="2" height="1" fill="#fff" />
-      <rect x="19" y="14" width="2" height="4" fill="#fff" /><rect x="21" y="14" width="2" height="1" fill="#fff" /><rect x="21" y="16" width="1" height="1" fill="#fff" />
-      <rect x="9" y="5" width="12" height="2" fill="#55504a" /><rect x="9" y="23" width="14" height="2" fill="#8f887a" /><rect x="9" y="26" width="10" height="2" fill="#8f887a" />
-      <rect x="5" y="1" width="22" height="1" fill="#55504a" /><rect x="5" y="1" width="1" height="30" fill="#55504a" />
-      <rect x="5" y="30" width="22" height="1" fill="#55504a" /><rect x="26" y="1" width="1" height="30" fill="#55504a" />
-    </svg>
-  );
-}
-
-function MailIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="2" y="7" width="28" height="19" fill="#fbf8ef" />
-      <rect x="2" y="7" width="28" height="2" fill="#e5a823" />
-      <rect x="4" y="9" width="4" height="2" fill="#b9b3a4" /><rect x="8" y="11" width="4" height="2" fill="#b9b3a4" />
-      <rect x="12" y="13" width="4" height="2" fill="#b9b3a4" /><rect x="16" y="13" width="4" height="2" fill="#b9b3a4" />
-      <rect x="20" y="11" width="4" height="2" fill="#b9b3a4" /><rect x="24" y="9" width="4" height="2" fill="#b9b3a4" />
-      <rect x="14" y="15" width="4" height="2" fill="#0b2545" />
-      <rect x="1" y="6" width="30" height="1" fill="#4a453d" /><rect x="1" y="6" width="1" height="21" fill="#4a453d" />
-      <rect x="1" y="26" width="30" height="1" fill="#4a453d" /><rect x="30" y="6" width="1" height="21" fill="#4a453d" />
-    </svg>
-  );
-}
-
-function GlobeIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="10" y="2" width="12" height="2" fill="#0b2545" /><rect x="6" y="4" width="4" height="2" fill="#0b2545" /><rect x="22" y="4" width="4" height="2" fill="#0b2545" />
-      <rect x="4" y="6" width="2" height="4" fill="#0b2545" /><rect x="26" y="6" width="2" height="4" fill="#0b2545" />
-      <rect x="2" y="10" width="2" height="12" fill="#0b2545" /><rect x="28" y="10" width="2" height="12" fill="#0b2545" />
-      <rect x="4" y="22" width="2" height="4" fill="#0b2545" /><rect x="26" y="22" width="2" height="4" fill="#0b2545" />
-      <rect x="6" y="26" width="4" height="2" fill="#0b2545" /><rect x="22" y="26" width="4" height="2" fill="#0b2545" /><rect x="10" y="28" width="12" height="2" fill="#0b2545" />
-      <rect x="6" y="6" width="20" height="20" fill="#3d8fd6" />
-      <rect x="4" y="10" width="24" height="12" fill="#3d8fd6" />
-      <rect x="8" y="8" width="6" height="6" fill="#57b96b" /><rect x="14" y="10" width="4" height="8" fill="#57b96b" />
-      <rect x="18" y="14" width="6" height="6" fill="#57b96b" /><rect x="10" y="18" width="6" height="4" fill="#57b96b" />
-      <rect x="20" y="8" width="4" height="4" fill="#57b96b" />
-      <rect x="8" y="8" width="2" height="2" fill="#a8dbff" /><rect x="10" y="6" width="4" height="2" fill="#a8dbff" />
-    </svg>
-  );
-}
-
-function ShipIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="2" y="2" width="28" height="28" fill="#070914" />
-      <rect x="5" y="5" width="1" height="1" fill="#fff" /><rect x="24" y="8" width="1" height="1" fill="#fff" /><rect x="8" y="22" width="1" height="1" fill="#fff" /><rect x="26" y="24" width="1" height="1" fill="#fff" />
-      <rect x="15" y="6" width="2" height="4" fill="#9fb9de" />
-      <rect x="13" y="10" width="6" height="8" fill="#e4dfd2" />
-      <rect x="14" y="8" width="4" height="2" fill="#e4dfd2" />
-      <rect x="9" y="14" width="4" height="6" fill="#c8372d" /><rect x="19" y="14" width="4" height="6" fill="#c8372d" />
-      <rect x="11" y="18" width="10" height="3" fill="#8f887a" />
-      <rect x="15" y="11" width="2" height="3" fill="#3d8fd6" />
-      <rect x="13" y="21" width="2" height="3" fill="#ffb347" /><rect x="17" y="21" width="2" height="3" fill="#ffb347" />
-      <rect x="14" y="24" width="1" height="3" fill="#ff6a3d" /><rect x="17" y="24" width="1" height="3" fill="#ff6a3d" />
-      <rect x="1" y="1" width="30" height="1" fill="#4a453d" /><rect x="1" y="1" width="1" height="30" fill="#4a453d" />
-      <rect x="1" y="30" width="30" height="1" fill="#4a453d" /><rect x="30" y="1" width="1" height="30" fill="#4a453d" />
-    </svg>
-  );
-}
-
-function TrashIcon(p: P) {
-  return (
-    <svg {...base(p)} aria-hidden="true">
-      <rect x="12" y="3" width="8" height="3" fill="#8f887a" />
-      <rect x="6" y="6" width="20" height="3" fill="#b9b3a4" />
-      <rect x="8" y="9" width="16" height="20" fill="#d3cdbd" />
-      <rect x="11" y="12" width="2" height="14" fill="#8f887a" /><rect x="15" y="12" width="2" height="14" fill="#8f887a" /><rect x="19" y="12" width="2" height="14" fill="#8f887a" />
-      <rect x="5" y="5" width="22" height="1" fill="#4a453d" /><rect x="5" y="5" width="1" height="4" fill="#4a453d" /><rect x="26" y="5" width="1" height="4" fill="#4a453d" />
-      <rect x="7" y="9" width="1" height="21" fill="#4a453d" /><rect x="24" y="9" width="1" height="21" fill="#4a453d" /><rect x="7" y="29" width="18" height="1" fill="#4a453d" />
-    </svg>
-  );
-}
-
-export const APP_ICONS: Record<AppId, (p: P) => ReactElement> = {
-  about: ReadmeIcon,
-  projects: FolderIcon,
-  experience: BriefcaseIcon,
-  terminal: TerminalIcon,
-  resume: PdfIcon,
-  contact: MailIcon,
-  navigator: GlobeIcon,
-  voidrunner: ShipIcon,
-  trash: TrashIcon,
+const APP_ICON: Record<AppId, IconName> = {
+  about: 'textfile',
+  projects: 'folder',
+  experience: 'document',
+  terminal: 'console',
+  resume: 'pdf',
+  contact: 'mail',
+  internet: 'globe',
+  voidrunner: 'ship',
+  trash: 'recycle',
 };
 
-export function AppIcon({ id, size = 32, ...rest }: { id: AppId; size?: number } & P) {
-  const Cmp = APP_ICONS[id];
-  return <Cmp width={size} height={size} {...rest} />;
+export function AppIcon({ id, size = 32, selected }: { id: AppId; size?: number; selected?: boolean }) {
+  return <Icon name={APP_ICON[id]} size={size} selected={selected} />;
 }
 
-/** Generic file glyph for the explorer, by extension. */
-export function FileGlyph({ name, size = 16 }: { name: string; size?: number }) {
-  const ext = name.split('.').pop()?.toLowerCase() ?? '';
-  const color = ext === 'exe' ? '#0b2545' : ext === 'app' ? '#157f7f' : ext === 'py' ? '#3572a5' : ext === 'ipynb' ? '#e07a1f' : ext === 'cf' ? '#f38020' : ext === 'log' ? '#8f887a' : '#c8372d';
-  return (
-    <svg viewBox="0 0 16 16" width={size} height={size} shapeRendering="crispEdges" aria-hidden="true">
-      <rect x="3" y="1" width="9" height="14" fill="#fbf8ef" />
-      <rect x="2" y="0" width="10" height="1" fill="#55504a" /><rect x="2" y="0" width="1" height="16" fill="#55504a" />
-      <rect x="2" y="15" width="12" height="1" fill="#55504a" /><rect x="13" y="4" width="1" height="12" fill="#55504a" />
-      <rect x="11" y="1" width="2" height="3" fill="#b9b3a4" />
-      <rect x="5" y="8" width="6" height="4" fill={color} />
-    </svg>
-  );
+const PROJECT_ICON: Record<ProjectKind, IconName> = {
+  web: 'webpage',
+  game: 'ship',
+  repo: 'folder',
+};
+
+export function ProjectIcon({ kind, size = 32, selected }: { kind: ProjectKind; size?: number; selected?: boolean }) {
+  return <Icon name={PROJECT_ICON[kind]} size={size} selected={selected} />;
 }

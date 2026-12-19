@@ -1,82 +1,49 @@
-.boot {
+/* 80×25 VGA text mode, stretched to the 800-wide picture like a real monitor would */
+.textmode {
   position: absolute;
   inset: 0;
-  background: #050605;
-  color: #d9d4c7;
-  font-family: var(--font-bios);
-  font-size: 26px;
-  line-height: 1.12;
-  padding: 34px 44px;
-  white-space: pre-wrap;
+  background: #000;
+  color: #aaaaaa;
+  font-family: var(--font-text);
+  font-size: 20px;
+  line-height: 22.9px;
+  padding: 0 0 0 1px;
+  white-space: pre;
   overflow: hidden;
-  cursor: pointer;
+  /* phosphor bloom: bright text bleeds a little */
+  text-shadow: 0 0 2px rgba(200, 200, 200, 0.35);
 }
-.boot-line { min-height: 1.12em; }
-.boot-line.is-ok   { color: #d9d4c7; }
-.boot-line .ok     { color: var(--os-phosphor); }
-.boot-line .warn   { color: var(--os-amber); }
-.boot-line .dim    { color: #8a857a; }
-.boot-cursor::after {
-  content: '█';
-  animation: blink 1s steps(1) infinite;
-  color: #d9d4c7;
-}
-@keyframes blink { 50% { opacity: 0 } }
+.tm-row { height: 22.9px; }
+.textmode b { color: #ffffff; font-weight: 400; }
+.textmode .c { color: #55ffff; }
 
-.boot-header {
-  display: flex; justify-content: space-between; align-items: baseline;
-  margin-bottom: 10px;
-}
-.boot-brand { color: #fff; font-size: 30px; letter-spacing: 0.02em; }
-.boot-logo {
-  display: inline-block; width: 34px; height: 34px; vertical-align: -8px; margin-right: 12px;
-}
-.boot-skip {
-  position: absolute; right: 40px; bottom: 26px;
-  font-size: 20px; color: #8a857a;
-}
+.tm-cursor { animation: tm-blink 533ms steps(1) infinite; }
+@keyframes tm-blink { 50% { visibility: hidden; } }
 
-/* splash */
-.splash {
-  position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 50% 40%, #16386b 0%, var(--os-navy) 55%, #061428 100%);
-  display: grid; place-items: center;
-  animation: fade-in 300ms both;
+/* the OEM mark in the corner, drawn the way custom BIOS logos were: blocks of colour */
+.bios-logo {
+  position: absolute;
+  left: 8px; top: 3px;
+  width: 44px;
+  display: grid;
+  gap: 4px;
 }
-.splash-inner { text-align: center; }
-.splash-logo { width: 150px; height: 150px; image-rendering: pixelated; filter: drop-shadow(0 6px 0 rgba(0,0,0,0.35)); }
-.splash-name {
-  font-family: var(--font-ui);
-  font-size: 58px;
-  color: #fff;
-  letter-spacing: 0.02em;
-  margin-top: 12px;
-  text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.4);
+.bios-logo i { display: block; height: 9px; }
+.bios-logo i:nth-child(1) { background: #ff8c1a; }
+.bios-logo i:nth-child(2) { background: #e8392c; }
+.bios-logo i:nth-child(3) { background: #3a78d8; }
+
+.bios-footer { position: absolute; left: 1px; bottom: 0; }
+
+.bios-table {
+  margin: 0 20px 22.9px;
+  border: 3px double #aaaaaa;
+  color: #aaaaaa;
 }
-.splash-name em { font-style: normal; color: var(--os-gold); }
-.splash-sub {
-  font-family: var(--font-bios);
-  font-size: 24px;
-  color: #9fb9de;
-  margin-top: 2px;
-}
-.splash-bar {
-  margin: 34px auto 0;
-  width: 320px; height: 22px;
-  border: 2px solid #fff;
-  padding: 2px;
-  background: rgba(0, 0, 0, 0.35);
-}
-.splash-bar-fill {
-  height: 100%;
-  background: repeating-linear-gradient(to right, var(--os-gold) 0 12px, var(--os-gold-2) 12px 14px, transparent 14px 16px);
-  width: 0%;
-  animation: bar-fill 1.7s steps(20) 150ms forwards;
-}
-@keyframes bar-fill { to { width: 100% } }
-.splash-status {
-  font-family: var(--font-bios);
-  font-size: 22px;
-  color: #cbd9ee;
-  margin-top: 14px;
+.bios-table-title { text-align: center; color: #fff; border-bottom: 3px double #aaaaaa; }
+.bios-table-grid { padding: 0 9px; }
+.bios-table-rule { border-top: 1px solid #aaaaaa; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tm-cursor { animation: none; }
 }

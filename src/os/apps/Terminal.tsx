@@ -1,145 +1,201 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { useStore, type AppId } from '../../state/store';
+import { useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
+import { useStore } from '../../state/store';
 import { sfx } from '../../audio/sfx';
-import { PROFILE, PROJECTS, SKILLS, EXPERIENCE, OS } from '../../data/portfolio';
+import { isCoarsePointer } from '../../hooks/useViewport';
+import { launch, resolveProgram } from '../launch';
+import { HOME, EXPERIENCE_TEXT, complete, dirAt, dirListing, find, findFile, pathText, resolveDir, type Entry } from './dosfs';
 
-interface Row { kind: 'in' | 'out' | 'err'; text: string }
+const HELP = `For more information on a specific command, type the command name.
 
-const APPS: AppId[] = ['about', 'projects', 'experience', 'terminal', 'resume', 'contact', 'navigator', 'voidrunner', 'trash'];
+CD       Displays the name of or changes the current directory.
+CLS      Clears the screen.
+DATE     Displays the date.
+DIR      Displays a list of files and subdirectories in a directory.
+ECHO     Displays messages.
+EXIT     Quits the command interpreter.
+HELP     Provides Help information for commands.
+START    Opens a document or program in its own window.
+TIME     Displays the time.
+TYPE     Displays the contents of a text file.
 
-const HELP = `Available commands:
-  help            show this list
-  whoami          who owns this machine
-  ls              list files
-  cat <file>      print a file (try README.txt)
-  projects        list projects with links
-  skills          what I work with
-  experience      where I have worked
-  open <app>      open a window (${APPS.join(', ')})
-  neofetch        system information
-  contact         how to reach me
-  clear           clear the screen
-  shutdown        power off the machine`;
+Try:  TYPE README.TXT   DIR PROJECTS   TYPE PROJECTS\\ELAFATE.TXT   START RESUME.PDF`;
 
-const NEOFETCH = `      ▄▄▄▄▄▄▄▄        ammar@spartan-os
-    ▄█▀      ▀█▄      ----------------
-   ██  ▄▀▀▀▀▄  ██     OS: ${OS.name} ${OS.version} (${OS.vendor})
-   ██  █    █  ██     Host: ${OS.model}
-   ██  ▀▄▄▄▄▀  ██     Kernel: react-19 / zustand
-   ██          ██     Shell: sh.tsx
-    ▀█▄▄▄▄▄▄▄▄█▀      Resolution: 1024x760 @ CRT
-      ▀▀    ▀▀        Audio: OGG Vorbis (Web Audio)
-                      CPU: Spartan Core @ 3.3 GHz
-                      Memory: 65536K / 65536K
-                      Uptime: since you pressed the button`;
+const BAD = 'Bad command or file name';
+const ALIAS: Record<string, string> = { ls: 'dir', cat: 'type', clear: 'cls', pwd: 'cd', open: 'start', man: 'help', 'cd..': 'cd ..', 'cd\\': 'cd \\' };
+const MAX_LINES = 400;
+
+/** What TYPE shows for a file. Binary files look like binary files. */
+function typeOf(e: Entry): string {
+  if (e.text !== undefined) return e.text;
+  if (e.ext === 'DOC') return EXPERIENCE_TEXT;
+  if (e.ext === 'PDF') return '%PDF-1.5\n%âãÏÓ\n1 0 obj <</Type /Catalog /Pages 2 0 R>>\n\nUse START RESUME.PDF to view this document.';
+  return 'MZ\u0090\u0003\u0004ÿÿ¸@ \u000e\u001f º\u000e\u0000´\tÍ!¸\u0001LÍ!This program cannot be run in DOS mode.';
+}
 
 export default function Terminal() {
-  const openApp = useStore((s) => s.openApp);
-  const shutdown = useStore((s) => s.shutdown);
-  const [rows, setRows] = useState<Row[]>([
-    { kind: 'out', text: `${OS.name} ${OS.version} — type "help" to get started.` },
-  ]);
+  const closeWindow = useStore((s) => s.closeWindow);
+  const [lines, setLines] = useState<string[]>(['', 'Type HELP for a list of commands.', '']);
+  const [cwd, setCwd] = useState<string[]>(HOME);
   const [input, setInput] = useState('');
-  const [hist, setHist] = useState<string[]>([]);
-  const [hi, setHi] = useState(-1);
+  const [caret, setCaret] = useState(0);
+  const [arf, setArf] = useState(false);
+  const hist = useRef<string[]>([]);
+  const hi = useRef(-1);
   const bodyRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const lastKey = useRef(0);
 
-  useEffect(() => { bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight }); }, [rows]);
-  useEffect(() => { inputRef.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => { bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight }); }, [lines, input]);
+  useEffect(() => { if (!isCoarsePointer()) inputRef.current?.focus({ preventScroll: true }); }, []);
 
-  const out = (text: string, kind: Row['kind'] = 'out') => setRows((r) => [...r, { kind, text }]);
+  const prompt = `${pathText(cwd)}>`;
+  const print = (...out: string[]) => setLines((l) => [...l, ...out.join('\n').split('\n')].slice(-MAX_LINES));
+
+  const start = (target: string) => {
+    const e = findFile(cwd, target);
+    if (e?.dir) { launch('projects'); return true; }
+    if (e?.open) {
+      if ('url' in e.open) window.open(e.open.url, '_blank', 'noopener');
+      else launch(e.open.app, { arg: e.open.arg });
+      return true;
+    }
+    const r = resolveProgram(target);
+    if (!r) return false;
+    if ('url' in r) window.open(r.url, '_blank', 'noopener');
+    else launch(r.app);
+    return true;
+  };
 
   const run = (raw: string) => {
+    print(`${prompt}${raw}`);
     const line = raw.trim();
-    setRows((r) => [...r, { kind: 'in', text: line }]);
     if (!line) return;
-    setHist((h) => [line, ...h].slice(0, 50)); setHi(-1);
-    const [cmd, ...args] = line.split(/\s+/);
-    const arg = args.join(' ');
-    switch (cmd.toLowerCase()) {
-      case 'help': out(HELP); break;
-      case 'whoami': out(`${PROFILE.name} — ${PROFILE.title}\n${PROFILE.tagline}`); break;
-      case 'ls': out('README.txt   Projects/   Experience/   Resume.pdf   Contact   Navigator   VoidRunner.exe'); break;
-      case 'pwd': out('C:\\AMMAR'); break;
-      case 'cat':
-        if (/readme/i.test(arg)) out(PROFILE.bio.join('\n\n'));
-        else if (/resume/i.test(arg)) { out('Resume.pdf is a binary file. Opening it for you…'); openApp('resume'); sfx.play('open', { volume: 0.6 }); }
-        else out(`cat: ${arg || '<file>'}: No such file`, 'err');
-        break;
-      case 'projects':
-        out(PROJECTS.map((p) => `${p.name.padEnd(20)} ${p.blurb}\n${' '.repeat(20)} ${p.live ?? p.repo ?? ''}`).join('\n'));
-        break;
-      case 'skills':
-        out(Object.entries(SKILLS).map(([g, s]) => `${g}:\n  ${s.join(', ')}`).join('\n'));
-        break;
-      case 'experience':
-        out(EXPERIENCE.map((e) => `${e.period.padEnd(22)} ${e.role} @ ${e.company}`).join('\n'));
-        break;
-      case 'contact':
-        out(`email    ${PROFILE.email}\nlinkedin ${PROFILE.linkedin}\ngithub   ${PROFILE.github}`);
-        break;
-      case 'open': {
-        const id = arg.toLowerCase().replace(/\.(txt|pdf|exe)$/, '') as AppId;
-        const map: Record<string, AppId> = { readme: 'about', me: 'about', bin: 'trash', game: 'voidrunner', browser: 'navigator', mail: 'contact' };
-        const target = APPS.includes(id) ? id : map[id];
-        if (target) { openApp(target); sfx.play('open', { volume: 0.6 }); out(`Opening ${target}…`); }
-        else { out(`open: unknown app "${arg}". Try: ${APPS.join(', ')}`, 'err'); sfx.play('error', { volume: 0.35 }); }
-        break;
-      }
-      case 'neofetch': out(NEOFETCH); break;
-      case 'clear': setRows([]); break;
-      case 'sudo':
-        if (/hire/i.test(arg)) { out('[sudo] password for recruiter: ********\nPermission granted. Drafting offer letter… ✓'); sfx.play('ding', { volume: 0.7 }); }
-        else out(`${PROFILE.name.split(' ')[0]} is not in the sudoers file. This incident will be reported.`, 'err');
-        break;
-      case 'rm': out('rm: refusing to delete anything on a portfolio. Nice try.', 'err'); sfx.play('error', { volume: 0.35 }); break;
-      case 'exit': case 'shutdown': case 'poweroff': out('Shutting down…'); setTimeout(shutdown, 400); break;
-      case 'echo': out(arg); break;
-      case 'date': out(new Date().toString()); break;
-      default: out(`${cmd}: command not found. Type "help".`, 'err'); sfx.play('error', { volume: 0.3 });
-    }
-  };
+    hist.current = [line, ...hist.current.filter((h) => h !== line)].slice(0, 30);
+    hi.current = -1;
 
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') { run(input); setInput(''); sfx.play('key', { volume: 0.5, rate: 0.9 }); return; }
-    if (e.key === 'ArrowUp') { e.preventDefault(); const n = Math.min(hist.length - 1, hi + 1); if (n >= 0) { setHi(n); setInput(hist[n]); } return; }
-    if (e.key === 'ArrowDown') { e.preventDefault(); const n = hi - 1; setHi(n); setInput(n >= 0 ? hist[n] : ''); return; }
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      const cands = ['help', 'whoami', 'ls', 'cat README.txt', 'projects', 'skills', 'experience', 'open ', 'neofetch', 'contact', 'clear', 'shutdown'];
-      const m = cands.find((c) => c.startsWith(input) && c !== input);
-      if (m) setInput(m);
+    const aliased = ALIAS[line.toLowerCase()] ?? line;
+    const m = aliased.match(/^(\S+?)(?=[\s\\.]|$)\s*(.*)$/);
+    const cmd = (m?.[1] ?? aliased).toLowerCase();
+    const arg = (m?.[2] ?? '').trim();
+    const word = ALIAS[cmd] ?? cmd;
+
+    switch (word) {
+      case 'help': case '/?': print(HELP, ''); return;
+      case 'cls': setLines([]); return;
+      case 'echo': print(arg === '.' ? '' : arg || 'ECHO is on.'); return;
+      case 'exit': closeWindow('terminal'); return;
+      case 'date': print(`Current date is ${new Date().toLocaleDateString('en-US', { weekday: 'short' })} ${new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }).replace(/\//g, '-')}`, ''); return;
+      case 'time': {
+        const d = new Date();
+        const h = d.getHours() % 12 || 12;
+        print(`Current time is ${h}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}.${String(Math.floor(d.getMilliseconds() / 10)).padStart(2, '0')}${d.getHours() < 12 ? 'a' : 'p'}`, '');
+        return;
+      }
+      case 'cd': case 'chdir': {
+        if (!arg) { print(pathText(cwd), ''); return; }
+        const next = arg === '~' ? HOME : resolveDir(cwd, arg);
+        if (!next) print('Invalid directory', '');
+        else setCwd(next);
+        return;
+      }
+      case 'dir': {
+        const target = arg.replace(/\s*\/\w\s*/g, '').trim();
+        const path = target ? resolveDir(cwd, target) : cwd;
+        if (!path) { print('File not found', ''); return; }
+        sfx.seek(0.15, 0.5);
+        print('', dirListing(path), '');
+        return;
+      }
+      case 'type': {
+        if (!arg) { print('Required parameter missing', ''); return; }
+        const e = findFile(cwd, arg);
+        if (!e) { print('File not found', ''); return; }
+        if (e.dir) { print('Access denied', ''); return; }
+        sfx.seek(0.08, 0.4);
+        print(typeOf(e), '');
+        return;
+      }
+      case 'start': {
+        if (!arg) { print('Required parameter missing', ''); return; }
+        if (!start(arg)) print(`Cannot find the file '${arg}'.`, '');
+        return;
+      }
+      case 'a:': case 'b:': {
+        // the floppy drive is empty
+        sfx.play('floppy', { volume: 0.5 });
+        print('', `Not ready reading drive ${word[0].toUpperCase()}`);
+        setArf(true);
+        return;
+      }
+      case 'c:': return;
+    }
+
+    // typing a program's name runs it
+    const d = dirAt(cwd)!;
+    const exe = find(d, line) ?? find(d, `${line}.EXE`) ?? find(d, `${line}.COM`);
+    if (exe && /^(EXE|COM|BAT)$/.test(exe.ext)) {
+      if (exe.open && 'app' in exe.open) launch(exe.open.app);
       return;
     }
-    if (e.key.length === 1 && performance.now() - lastKey.current > 45) {
-      lastKey.current = performance.now();
-      sfx.play('key', { volume: 0.35, rate: 0.95 + Math.random() * 0.15 });
+    print(BAD, '');
+  };
+
+  const answerArf = (key: string) => {
+    const k = key.toLowerCase();
+    if (k === 'r') { sfx.play('floppy', { volume: 0.5 }); print(`Abort, Retry, Fail?${key}`, '', 'Not ready reading drive A'); return; }
+    if (k === 'a' || k === 'f') { print(`Abort, Retry, Fail?${key}`, ''); setArf(false); }
+  };
+
+  const syncCaret = () => setCaret(inputRef.current?.selectionStart ?? input.length);
+
+  const onKey = (e: RKeyboardEvent<HTMLInputElement>) => {
+    if (arf) { e.preventDefault(); answerArf(e.key); return; }
+    if (e.key === 'Enter') { e.preventDefault(); run(input); setInput(''); setCaret(0); return; }
+    if (e.key === 'Escape') { e.preventDefault(); setInput(''); setCaret(0); return; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const n = Math.max(-1, Math.min(hist.current.length - 1, hi.current + (e.key === 'ArrowUp' ? 1 : -1)));
+      hi.current = n;
+      const v = n >= 0 ? hist.current[n] : '';
+      setInput(v);
+      setCaret(v.length);
+      return;
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const parts = input.split(' ');
+      const last = parts.pop() ?? '';
+      if (!last) return;
+      const hit = complete(cwd, last.replace(/^"/, ''));
+      if (hit) { const v = [...parts, hit].join(' '); setInput(v); setCaret(v.length); }
     }
   };
 
+  const before = input.slice(0, caret), at = input[caret] ?? ' ', after = input.slice(caret + 1);
+
   return (
-    <div className="app terminal" onClick={() => inputRef.current?.focus({ preventScroll: true })}>
-      <div className="terminal-body" ref={bodyRef}>
-        {rows.map((r, i) => (
-          <div key={i} className={`t-row t-${r.kind}`}>{r.kind === 'in' ? <><span className="t-prompt">ammar@spartan-os:~$</span> {r.text}</> : r.text}</div>
-        ))}
-        <div className="t-row t-input">
-          <span className="t-prompt">ammar@spartan-os:~$</span>
-          <input
-            ref={inputRef}
-            className="t-field"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKey}
-            spellCheck={false}
-            autoCapitalize="off"
-            autoComplete="off"
-            aria-label="Terminal input"
-          />
+    <div className="app dosbox" onPointerUp={() => { if (!window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true }); }}>
+      <div className="dos-screen" ref={bodyRef}>
+        {lines.map((l, i) => <div key={i} className="dos-line">{l || ' '}</div>)}
+        <div className="dos-line">
+          {arf ? 'Abort, Retry, Fail?' : prompt}
+          {!arf && <>{before}<span className="dos-caret" data-char={at}>{at}</span>{after}</>}
+          {arf && <span className="dos-caret" data-char=" "> </span>}
         </div>
       </div>
+      <input
+        ref={inputRef}
+        className="dos-input"
+        value={input}
+        onChange={(e) => { setInput(e.target.value); setCaret(e.target.selectionStart ?? e.target.value.length); }}
+        onKeyDown={onKey}
+        onKeyUp={syncCaret}
+        onSelect={syncCaret}
+        spellCheck={false}
+        autoCapitalize="off"
+        autoComplete="off"
+        autoCorrect="off"
+        aria-label="Command Prompt"
+      />
     </div>
   );
 }

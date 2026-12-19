@@ -1,20 +1,34 @@
-# SpartanOS — Design Spec (2026-09-10)
+# Portfolio workstation: design spec (2026-09-10, revised 2026-12-18)
 
 Interactive portfolio for Ammar Suleyman, inspired by moviepalaceonline.com.
-You land on a photoreal 90s workstation. Press the tower's power button. The CRT
-crackles on, a BIOS runs, the camera pushes into the monitor, and a fictional OS
-("SpartanOS" by "Suleyman Systems") boots. Everything about Ammar lives inside
-that OS as draggable windows.
+You land on a photoreal late-90s workstation. Press the tower's power button. The
+monitor degausses and warms up, the BIOS runs its self-test, the camera pushes
+into the monitor, and the desktop loads. Everything about Ammar lives on that
+computer as ordinary files and programs.
+
+## Revision 2026-12-18
+- Content from the January 2027 resume: Zoox (incoming, Jan–Jul 2027), Axon,
+  Apple; B.S. CS, San Jose State, December 2026. Headstarter is no longer on the
+  resume, so it is no longer on the site.
+- The invented OS name ("SpartanOS" by "Suleyman Systems") is gone. The computer
+  is an unbranded machine of its era; nothing on screen names an operating
+  system. The BIOS vendor, Analog Echo Systems, matches the posters in the photo.
+- Goal of the revision: indistinguishable from a real machine. Real program
+  idioms (Notepad, WordPad, Command Prompt, a folder window, Run, Shut Down),
+  real timings, real sounds, no decoration a real computer wouldn't have.
 
 ## Goals
-- Memorable first impression; still fast to navigate for a recruiter.
-- Real sound design (OGG files, Web Audio), tasteful and mutable.
-- Accurate content from the Fall 2026 resume + live GitHub links.
-- Works on mobile (the phone *is* the screen) and respects reduced motion.
+- Memorable first impression; still fast to navigate for a recruiter (the
+  README opens by itself once the desktop loads).
+- Sound design that sounds like hardware, mutable and saved.
+- Accurate content from the resume, plus live GitHub data.
+- Works on phones (the phone *is* the screen) and respects reduced motion.
 
 ## Non-goals
 - No backend, no analytics, no CMS. Content is one TypeScript file.
 - No 3D/WebGL. The scene is a still image + DOM layers + CSS transforms.
+- Few audio files: only the mouse and keyboard are recordings (CC0, in
+  `public/sfx/`); every other sound is synthesized at runtime.
 
 ## Reference findings (moviepalaceonline.com)
 - Scene is a fixed 3506×1972 wrapper scaled with `--appScale = max(vw/W, vh/H)`
@@ -29,81 +43,100 @@ that OS as draggable windows.
 ## Architecture (Vite + React 19 + TypeScript + Zustand, custom CSS)
 ```
 src/
-  data/portfolio.ts       content: profile, projects, experience, education, skills
+  data/portfolio.ts       content: profile, README, projects, experience, education, skills
   state/store.ts          phase machine + window manager
-  audio/sfx.ts            Web Audio manager (preload OGG, m4a fallback, mute, loop)
-  scene/Scene.tsx         stage wrapper, background image, glow, power button, note
-  scene/Screen.tsx        the CRT glass: boot or desktop content + CRT overlays
-  boot/Boot.tsx           BIOS/POST text, memory count, splash + progress
-  os/Desktop.tsx          wallpaper, icons, taskbar, start menu
-  os/Window.tsx           draggable window chrome (focus, min, max, close)
-  os/apps/*.tsx           About, Projects, Experience, Terminal, Resume, Contact,
-                          Navigator (links), VoidRunner (canvas mini-game)
+  audio/dsp.ts, sfx.ts    sound synthesis and the Web Audio mixer (volume, mute, loops)
+  scene/Scene.tsx         stage, photo, light spill, power button, LED, room HUD
+  scene/Screen.tsx        the CRT: boot or desktop content + tube effects
+  boot/Boot.tsx           80×25 text-mode POST
+  os/Desktop.tsx          wallpaper, icons, staged loading, dialogs, tooltips
+  os/Window.tsx           window frame: outline move/resize, system menu, caption buttons
+  os/Taskbar.tsx          Start button, task buttons, volume, clock
+  os/StartMenu.tsx        cascading Start menu
+  os/Dialogs.tsx          message boxes, Run, Shut Down
+  os/Cursor.tsx           the pointer, drawn on the CRT (arrow, busy, wait, I-beam, hand, resize)
+  os/launch.ts            launching programs (load delay, disk seek, title-bar zoom), Run names
+  os/apps/*.tsx           Notepad, Projects, WordPad, Resume viewer, Command Prompt,
+                          Browser, Mail, VoidRunner, Recycle Bin; dosfs.ts is the
+                          Command Prompt's file system
 ```
 
 ### Phase machine
-`off → powering (0.6s) → booting (~4s, skippable) → desktop → shutdown (1.6s) → off`
-- `powering`: power click + CRT-on sound, LED turns green, screen clip-path opens,
-  glow spills onto the desk, camera begins zooming.
-- `booting`: BIOS text streams inside the screen while zoom completes; POST beep,
-  HDD chatter; then SpartanOS splash + chime.
-- `desktop`: OS interactive. Taskbar "Start → Shut Down" or the physical power
-  button triggers `shutdown`.
-- `shutdown`: windows close, shutdown chime, CRT collapse to a line, zoom out, LED red.
+`off → powering → booting → desktop → shutdown → halt → off`, and a restart runs
+`shutdown → powering (warm) → booting`.
+- `powering` (1.25s): PSU fan and drive spindle spin up, the monitor degausses,
+  the LED turns green, the camera starts pushing in.
+- `booting` (~5s, any key or click skips): video BIOS banner, POST beep, memory
+  count, floppy seek, IDE detection with drive seeks, configuration table, PCI
+  listing, DMI pool, the relay click as the monitor changes mode.
+- `desktop`: wallpaper, then icons, then the taskbar and the startup chime, with
+  the hourglass up and the disk busy; then README.txt opens.
+- `shutdown` (2.3s): exit chime, programs close, "Please wait while your computer
+  shuts down."
+- `halt` (2s): the picture collapses to a dot and fades, fan and spindle wind
+  down, the camera pulls back.
 
 ### Scene math
 Scene image native size W×H. Wrapper is W×H px, `transform: translate(...) scale(s)`.
-- Zoomed out: `s = max(vw/W, vh/H)`, centered (with a small vertical bias so the
-  monitor sits in the upper-middle of the frame).
-- Zoomed in: `s = min(vw/(screenW*1.08), vh/(screenH*1.08))` and translate so the
-  screen center lands on the viewport center.
-- Screen rect and power-button rect are measured in image pixels and stored as
-  constants; the OS container is `SCREEN_W × SCREEN_H` logical px (1024×768)
-  scaled to fit the glass rect.
+- Zoomed out: `s = max(vw/W, vh/H)`, centered with a small vertical bias.
+- Zoomed in: fit the glass with a margin, translate so it lands centered.
+- Glass and power-button rects are measured in image pixels
+  (`scene/sceneConfig.ts`); the screen is a logical 800×573 surface scaled into
+  the picture area of the glass.
 
-### Mobile (< 760px wide or portrait)
-Scene still plays (cover-cropped, monitor centered, a visible POWER pill appears
-below the desk). After boot, the OS switches to `full` mode: it fills the
-viewport at 1:1 instead of living inside the glass; windows become full-screen
-sheets; taskbar stays.
+### Phones (narrow or portrait)
+The scene still plays, with a "Turn on the computer" button under the desk. After
+boot the desktop fills the viewport at 1:1; every window opens maximized; the
+taskbar stays.
 
-### Sound (all OGG, CC0 Kenney + ffmpeg-synthesized; m4a fallback)
-| event | file |
+### Sound (Web Audio, synthesized in `audio/dsp.ts` except mouse and keyboard)
+| event | sound |
 |---|---|
-| power button | power_click (Kenney switch) + crt_on (synth degauss thump + hum) |
-| POST | post_beep, hdd_seek |
-| ambient while on | fan_loop (very low, loops) |
-| OS splash | chime_up |
-| icon select / open | select / open |
-| window close / min / max | close / minimize / maximize |
-| generic click, hover tick | click, tick |
-| terminal keystrokes | key |
-| error dialog | error ; confirm ; ding (notifications) |
-| shutdown | chime_down, crt_off |
-AudioContext resumes on the first user gesture (the power click). Mute toggle in
-the taskbar tray, persisted in localStorage. Reduced-motion users keep sound.
+| power button | switch down/up |
+| powering | PSU fan loop, HDD spindle hum (spin up), degauss thump |
+| POST | beep, floppy seek, HDD seeks |
+| mode change | relay click |
+| desktop / exit | startup and exit chimes |
+| mouse, keyboard | recorded: a microswitch click; an IBM Model M (8 keys, 3 stabilized keys for space, enter, backspace/shift); releases replay the press slightly faster and softer |
+| programs loading | HDD seek chatter |
+| dialogs | error, ding (also clicking outside a modal dialog) |
+| VoidRunner | laser, explosion, hit, power-up, hurt |
+| halt | tube discharge; fan and spindle wind down |
+The AudioContext resumes on the first gesture (the power click). Volume and mute
+live in the tray's volume control and the room's sound button, saved in
+localStorage. Reduced-motion users keep sound.
 
 ### Visual system
-- Fonts: VT323 (BIOS/terminal), Pixelify Sans (OS chrome), IBM Plex Mono (body).
-- OS palette: cream chrome `#e8e4d8`, navy title `#0b2545 → #1b4a8a`, gold accent
-  `#e5a823` (SJSU nod), teal wallpaper gradient with dithering; hard 2px borders,
-  offset shadows; 1px pixel-perfect bevels.
-- CRT: scanlines, subtle RGB fringe, vignette, faint flicker, bezel reflection.
+- Fonts: Tahoma/Verdana 11px for the UI; Lucida Console/Andale Mono for Notepad;
+  Times for WordPad and web pages; VT323 for text mode and the Command Prompt.
+- Palette: the 16-color VGA set. Gray 3D bevels from inset box-shadows (raised,
+  pressed, sunken, thin), navy `#000080` active title bars, gray inactive ones,
+  teal `#008080` desktop. 32×32 pixel icons drawn as rectangles, with the
+  dithered selection overlay. 50% checker for drag outlines and pressed buttons.
+- Motion: menus unroll in steps; windows open and minimize with the title-bar
+  zoom; move and resize drag an outline. No easing curves on the desktop.
+- CRT: degauss wobble, warm-up, scanlines, glass reflection and shading, light
+  spill on the desk, collapse to a dot with afterglow.
+- The room HUD (name, links, sound button) is set in Helvetica Neue, kept
+  quiet so the photo carries the page.
 
-### Content (from resume, Sept 2026)
-About, Experience (Axon SWE intern 2026, Apple Product Specialist 2023–26,
-Headstarter fellow 2024), Projects (elafate.com, SignConnect, VoidRunner,
-cf_ai_syllabus_agent, GPU Triage Copilot, SalesVision AI, MindSync, cryptoAPI,
-AI-Chatbot) each with GitHub/live links, Education (SJSU B.S. CS, May 2027),
-Skills, Contact (email, LinkedIn, GitHub), Resume (PDF viewer + download).
-Terminal supports: help, whoami, ls, cat <file>, open <app>, projects, contact,
-clear, neofetch, sudo hire (easter egg), exit/shutdown.
+### Content
+README (Notepad), Experience.doc (WordPad: experience, education, skills),
+Projects folder (elafate.com, SignConnect, VoidRunner, Syllabus Agent, GPU Triage
+Copilot, SalesVision AI, MindSync, CryptoAPI, AI Chatbot; shortcuts open live
+sites, folders open repositories, VoidRunner runs), Resume.pdf (page viewer with
+live header links, Save a Copy, Open PDF), Contact (mail window that hands off
+to the visitor's mail program), Internet (links page + live public repositories
+from the GitHub API), Command Prompt (HELP, DIR, CD, TYPE, START, CLS, DATE,
+TIME, ECHO, EXIT, drive A:, Tab completion, history; `ls`/`cat`/`clear` aliases).
 
 ### Accessibility & robustness
-- Power button and icons are real `<button>`s; Esc closes focused window; any key
-  skips boot; visible focus rings; `prefers-reduced-motion` shortens transitions.
-- Store logic unit-tested with Vitest (phase transitions, window z-order, min/max).
-- Browser-verified via the in-app preview at desktop and mobile widths.
+- Real `<button>`s and roles throughout; keyboard navigation for icons, menus,
+  the Start menu and dialogs; any key skips boot; Esc closes menus and dialogs.
+- `prefers-reduced-motion` shortens timings and removes animation.
+- Vitest: phase machine and window manager, sound synthesis, the Command
+  Prompt's file system, Run box names.
+- Browser-verified at desktop and phone widths.
 
 ### Deploy
-Static build (`npm run build` → `dist/`). Vercel/GitHub Pages ready; README documents it.
+Static build (`npm run build` → `dist/`) with relative asset paths.
